@@ -31,6 +31,7 @@ const PLANET_TYPES = {
     moons: [{ r: 2, orbit: 25, speed: -0.7, tilt: 0.4, palette: COLORS.moon }],
   },
   slate: {
+    star: '#a9c8ec',   // colour of its star under Featured work
     radius: 12, style: 'bands', bandFreq: 8, warp: 4, spin: 0.045,
     palette: COLORS.bluePlanet,
     ring: COLORS.orangeRing, ringTilt: 0.3,
@@ -306,6 +307,7 @@ function drawSuns(mx, my) {
 
 // Each .system on the flight path gets the projects from the matching
 // .journal-system in the journal (linked by data-system)
+const featured = [];   // projects marked data-featured, for the first screen
 document.querySelectorAll('.system').forEach(system => {
   const articles = [...document.querySelectorAll(
     `.journal-system[data-system="${system.dataset.system}"] .project`
@@ -375,47 +377,115 @@ document.querySelectorAll('.system').forEach(system => {
 
     renderProjectPlanet(p);
     projectPlanets.push(p);
-    if (article.dataset.featured) addFeatured(p, title, article.dataset.featured);
+    if (article.dataset.featured) featured.push({ p, title, tag: article.dataset.featured });
   });
 });
 
 // ---------- Featured work (on the first screen) ----------
-// A short list beside your name, so visitors can open your best projects
-// without flying. Each row shows a small copy of the project's planet.
-// (Called while the planets above are being built, so it looks the list up itself.)
-function addFeatured(p, title, summary) {
-  const featuredList = document.getElementById('featured-list');
-  if (!featuredList) return;
-  const button = document.createElement('button');
-  button.type = 'button';
-  button.className = 'featured-item';
+// Your data-featured projects drawn as a small constellation beside your name,
+// so visitors can open your best work without flying. Each star is a button in
+// its planet's colour, with a leader tick out to the name and a short tag.
+// Positions are on a 440 x 214 grid: x stretches with the column, y stays put,
+// so the text never shrinks on phones.
+const CONSTELLATION = {
+  1: { stars: [[40, 60, 'up']],                                    more: [210, 110], from: 0 },
+  2: { stars: [[40, 48, 'up'], [172, 106, 'down']],                more: [302, 62],  from: 1 },
+  3: { stars: [[40, 48, 'up'], [172, 106, 'down'], [98, 178, 'up']], more: [302, 62], from: 1 },
+};
+const SVG_NS = 'http://www.w3.org/2000/svg';
 
-  const thumb = document.createElement('canvas');
-  thumb.className = 'featured-planet';
-  thumb.width = thumb.height = PLANET_SIZE;
-  thumb.setAttribute('aria-hidden', 'true');
-  thumb.getContext('2d').drawImage(p.canvas, 0, 0);
-
-  const text = document.createElement('span');
-  text.className = 'featured-text';
-  const name = document.createElement('span');
-  name.className = 'featured-name';
-  name.textContent = title;
-  const line = document.createElement('span');
-  line.className = 'featured-summary';
-  line.textContent = summary;
-  text.append(name, line);
-
-  button.append(thumb, text);
-  button.addEventListener('click', () => openProject(p));
-  // like the journal: pointing at it lights up its planet, if it's on screen
-  button.addEventListener('mouseenter', () => (listHover = p.clickable));
-  button.addEventListener('mouseleave', () => { if (listHover === p.clickable) listHover = null; });
-
-  const item = document.createElement('li');
-  item.append(button);
-  featuredList.append(item);
+function starColor(type) {
+  if (type.star) return type.star;
+  const list = type.land || type.glow || type.palette;
+  return list[list.length - 2];
 }
+
+function makeStar(x, y, color, cls) {
+  const star = document.createElement('span');
+  star.className = 'cstar-glyph';
+  star.style.setProperty('--star', color);
+  const el = document.createElement('button');
+  el.type = 'button';
+  el.className = cls;
+  el.style.left = (x / 440) * 100 + '%';
+  el.style.top = `calc(${y}px * var(--squash, 1))`;   // short screens squash it a little (styles.css)
+  el.append(star);
+  return el;
+}
+
+function makeLabel(name, tag) {
+  const label = document.createElement('span');
+  label.className = 'cstar-label';
+  if (name) {
+    const n = document.createElement('span');
+    n.className = 'cstar-name';
+    n.textContent = name;
+    label.append(n);
+  }
+  const t = document.createElement('span');
+  t.className = 'cstar-tag';
+  t.textContent = tag;
+  label.append(t);
+  return label;
+}
+
+function buildConstellation(list) {
+  const box = document.getElementById('constellation');
+  if (!box) return;
+  list = list.slice(0, 3);
+  if (!list.length) { box.closest('.featured')?.remove(); return; }
+  const layout = CONSTELLATION[list.length];
+  const others = projectPlanets.length - list.length;
+
+  // the dashed lines between the stars (stretched sideways only)
+  const lines = document.createElementNS(SVG_NS, 'svg');
+  lines.setAttribute('class', 'constellation-lines');
+  lines.setAttribute('viewBox', '0 0 440 214');
+  lines.setAttribute('preserveAspectRatio', 'none');
+  lines.setAttribute('aria-hidden', 'true');
+  const path = document.createElementNS(SVG_NS, 'path');
+  let d = layout.stars.map(([x, y], i) => (i ? 'L' : 'M') + x + ' ' + y).join(' ');
+  if (others > 0) d += ` M${layout.stars[layout.from][0]} ${layout.stars[layout.from][1]} L${layout.more[0]} ${layout.more[1]}`;
+  path.setAttribute('d', d);
+  lines.append(path);
+  box.append(lines);
+
+  list.forEach(({ p, title, tag }, i) => {
+    const [x, y, side] = layout.stars[i];
+    const button = makeStar(x, y, starColor(p.type), 'cstar cstar-' + side);
+    button.setAttribute('aria-label', `Open ${title} (${tag})`);
+
+    // the little leader line from the star out to the label
+    const tick = document.createElementNS(SVG_NS, 'svg');
+    tick.setAttribute('class', 'cstar-tick');
+    tick.setAttribute('aria-hidden', 'true');
+    const tp = document.createElementNS(SVG_NS, 'path');
+    tp.setAttribute('d', side === 'up' ? 'M12 -6 l14 -14 h10' : 'M12 6 l14 14 h10');
+    tick.append(tp);
+    button.append(tick, makeLabel(title, tag));
+
+    button.addEventListener('click', () => openProject(p));
+    // like the journal: pointing at a star lights up its planet, if it's on screen
+    const on = () => (listHover = p.clickable);
+    const off = () => { if (listHover === p.clickable) listHover = null; };
+    button.addEventListener('mouseenter', on);
+    button.addEventListener('mouseleave', off);
+    button.addEventListener('focus', on);
+    button.addEventListener('blur', off);
+    box.append(button);
+  });
+
+  // a faint extra star for everything else, which opens the full list
+  if (others > 0) {
+    const more = makeStar(layout.more[0], layout.more[1], 'var(--text-muted)', 'cstar cstar-more');
+    more.setAttribute('aria-label', `See all ${projectPlanets.length} projects`);
+    more.append(makeLabel(null, `+ ${others} more`));
+    more.addEventListener('click', () => openJournal('projects'));
+    box.append(more);
+  }
+}
+
+buildConstellation(featured);   // (down here, after the layout table above exists)
 
 // Called by script.js whenever the page layout changes
 function layoutProjectPlanets() {

@@ -78,7 +78,7 @@ function turnToTab(name) {
   flip.addEventListener('animationend', finishPageTurn, { once: true });
 }
 
-// Open the journal on a tab: 'instructions', 'about', 'projects' or 'contact'
+// Open the journal on a tab: 'instructions', 'about', 'experience', 'projects' or 'contact'
 function openJournal(tab = 'instructions') {
   showJournalTab(tab);
   if (!journal.open) journal.showModal();

@@ -4,7 +4,7 @@
 //  up, so each art pixel becomes a chunky square block.
 //
 //  Scrolling = steering a spaceship: the view turns to
-//  the right, and the ship banks (tilts) while turning.
+//  the right (and can bank/tilt while turning, see MAX_BANK).
 //  Project planets (planets.js) are placed so that each
 //  solar system turns into view next to its section.
 // =====================================================
@@ -12,22 +12,25 @@
 const PIXEL = 4; // screen size of one art pixel. Try 3 (finer) or 6 (chunkier).
 
 // ---- Spaceship controls (play with these!) ----
-const TURN_PER_SCREEN = 0.6; // how far the view turns (in screen widths) per screen of scrolling
-const MAX_BANK = 0.05;       // max tilt while turning, in radians (0.05 ≈ 3°). 0 = no tilt at all
+// Tuned to be easy on the eyes (less motion = less dizzy). The old, livelier values
+// are in brackets. If you change TURN_PER_SCREEN, scale the .system height in
+// styles.css the other way, so the solar systems stay the same distance apart.
+const TURN_PER_SCREEN = 0.4; // how far the view turns (in screen widths) per screen of scrolling [0.6]
+const MAX_BANK = 0;          // max tilt while turning, in radians (0.05 ≈ 3°). 0 = no tilt at all [0.05]
 const BANK_STRENGTH = 0.025; // how much turning speed turns into tilt
-const STEERING = 0.07;       // how quickly the ship follows the scroll (lower = floatier)
+const STEERING = 0.1;        // how quickly the ship follows the scroll (lower = floatier) [0.07]
 const BRAKE_SOFTNESS = 1;    // how gently the brake stops the ship: 0 = stops dead,
                              // 1 = smooth ease-out, 2 = longer coast before stopping
-const MAX_TURN_SPEED = 2.5;  // speed limit for turning, in art pixels per frame,
-                             // so a fast scroll never whips the view around
+const MAX_TURN_SPEED = 1.6;  // speed limit for turning, in art pixels per frame,
+                             // so a fast scroll never whips the view around [2.5]
 
 // How much each layer moves when turning (bigger = closer to you).
 // Keeping these values close together = calmer, less "swimmy" motion.
 const PARALLAX = {
-  background: 0.25,
-  stars: [0.4, 0.55, 0.7],   // far, mid, near
-  smallPlanet: 0.75,
-  suns: 0.8,                 // a little further away than the planets
+  background: 0.5,           // [0.25]
+  stars: [0.6, 0.68, 0.76],  // far, mid, near [0.4, 0.55, 0.7]
+  smallPlanet: 0.85,         // [0.75]
+  suns: 0.9,                 // a little further away than the planets [0.8]
   planets: 1,
 };
 
@@ -38,6 +41,7 @@ const COLORS = {
   nebulaCool:   ['#122640', '#1b3a5e', '#2c5a85', '#5f8fb8'],
   nebulaOrange: ['#3a1810', '#7a2e16', '#c4541f', '#ff9a3d'],
   orangePlanet: ['#1a0c0a', '#4a1a12', '#a3332f', '#e0622b', '#ff9a3d', '#ffd08a'],
+  goldPlanet:   ['#1e1410', '#4a3018', '#8a5a24', '#c8923a', '#ecc272', '#fbe8b8'],
   bluePlanet:   ['#0c1424', '#1c2e4a', '#36557c', '#6b8fb8', '#b4cbe6'],
   steelRing:    ['#2a3a52', '#8098b8', '#d0dcec'],
   orangeRing:   ['#5a1d14', '#e0622b', '#ffd08a'],
@@ -79,12 +83,14 @@ const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').match
 // true on phone-sized screens (the same 700px line as hud.js and styles.css)
 const isNarrow = () => window.innerWidth < 700;
 
-// Where the three shortcut planets sit, as [x, y] fractions of the screen.
-// Phones get their own spots: lower down (the name is at the top) and not off the edge.
+// Where the shortcut planets sit, as [x, y] fractions of the screen.
+// The ringed Projects planet sits half off the right edge on purpose, so it's
+// clear there's more to see if you scroll.
+// Phones get their own spots: lower down (the name is at the top).
 function shortcutSpots() {
   return isNarrow()
-    ? { ringed: [0.62, 0.62], about: [0.16, 0.84], giant: [0.6, 0.55] }
-    : { ringed: [0.78, 0.32], about: [0.26, 0.82], giant: [0.8, 0.55] };
+    ? { experience: [0.56, 0.64], ringed: [0.97, 0.42], about: [0.16, 0.84], giant: [0.6, 0.55] }
+    : { experience: [0.64, 0.5], ringed: [0.97, 0.32], about: [0.26, 0.82], giant: [0.8, 0.55] };
 }
 
 // The scene is drawn here first (a bit bigger than the screen, so the
@@ -316,7 +322,7 @@ function makeOutline(src, color = '#fff4e0') {
 
 let w, h, margin, R;
 let sceneW, sceneH; // scene size in art pixels
-let background, ringedPlanet, moon, smallPlanet, giantPlanet;
+let background, ringedPlanet, moon, smallPlanet, giantPlanet, experiencePlanet;
 let contactCam = 0; // where the camera faces when the contact section is centred
 let stars = [];
 let shooters = [];
@@ -391,6 +397,9 @@ function setup() {
   giantPlanet = renderPlanet(Math.round(R * 1.3), COLORS.bluePlanet, COLORS.orangeRing, 21, 0.25);
   giantPlanet.radius = Math.round(R * 1.3);
   giantPlanet.outline = makeOutline(giantPlanet.canvas);
+  experiencePlanet = renderPlanet(Math.round(R * 0.9), COLORS.goldPlanet, null, 31);
+  experiencePlanet.radius = Math.round(R * 0.9);
+  experiencePlanet.outline = makeOutline(experiencePlanet.canvas);
 
   stars = Array.from({ length: Math.floor((sceneW * sceneH) / 180) }, () => {
     const roll = Math.random();
@@ -573,7 +582,14 @@ function frame(time) {
   if (hovered === aboutLink) drawOutline(smallPlanet, sx, sy);
   drawSprite(smallPlanet, sx, sy);
 
-  // Ringed planet + orbiting moon (passes behind, then in front)
+  // Gold planet (→ Experience)
+  const ex = margin + w * spots.experience[0] - cam * PARALLAX.planets - mx * 8;
+  const ey = margin + h * spots.experience[1] - my * 8;
+  placeOrHide(experienceLink, experiencePlanet, ex, ey, experiencePlanet.radius + 3, experiencePlanet.radius + 5);
+  if (hovered === experienceLink) drawOutline(experiencePlanet, ex, ey);
+  drawSprite(experiencePlanet, ex, ey);
+
+  // Ringed planet + orbiting moon (passes behind, then in front) (→ Projects)
   const px = margin + w * spots.ringed[0] - cam * PARALLAX.planets - mx * 8;
   const py = margin + h * spots.ringed[1] - my * 8;
   const angle = time * 0.0004;
@@ -740,11 +756,13 @@ window.addEventListener('click', e => {
 });
 
 // The decorative planets are shortcuts that open the journal on a tab (journal.js)
-const ringedLink = addClickable('▶ PROJECTS', () => openJournal('projects'));
-const aboutLink = addClickable('▶ ABOUT ME', () => openJournal('about'));
-const contactLink = addClickable('▶ CONTACT', () => openJournal('contact'));
+const experienceLink = addClickable('Experience', () => openJournal('experience'));
+const ringedLink = addClickable('Projects', () => openJournal('projects'));
+const aboutLink = addClickable('About me', () => openJournal('about'));
+const contactLink = addClickable('Contact', () => openJournal('contact'));
 
 // what the HUD planet scanner shows for these (hud.js)
+experienceLink.info = { type: 'GAS GIANT', moons: 0, ring: false };
 ringedLink.info = { type: 'GAS GIANT', moons: 1, ring: true };
 aboutLink.info = { type: 'DWARF', moons: 0, ring: false };
 contactLink.info = { type: 'GAS GIANT', moons: 0, ring: true };
@@ -785,6 +803,6 @@ document.addEventListener('DOMContentLoaded', () => {
 });
 window.addEventListener('load', layout);
 document.fonts?.ready.then(() => {
-  clickables.forEach(c => (c.labelW = c.labelH = 0));   // the pixel font changes the labels' size
+  clickables.forEach(c => (c.labelW = c.labelH = 0));   // the web fonts change the labels' size
   layout();
 });

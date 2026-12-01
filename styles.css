@@ -1,7 +1,7 @@
 /* Fonts:
    --font-sans  IBM Plex Sans: names, headings and all reading text
    --font-mono  IBM Plex Mono: small labels, tags and buttons
-   (Press Start 2P is only used inside the cockpit HUD canvas, see hud.js)
+   (the cockpit HUD canvas in hud.js uses the same two)
 
    Colours: dark panels that let the space scene show around them, quiet
    lines, and one accent (the same orange as the planets and the HUD). */
@@ -212,14 +212,14 @@ body.pointing {
   color: var(--text-muted);
 }
 
-/* ---------- Featured work (filled in by planets.js) ---------- */
+/* ---------- Featured work (filled in by planets.js) ----------
+   A small constellation: one star per featured project, in its planet's colour,
+   joined by dashed lines, with a leader tick out to the name and tag. */
 .featured {
-  padding-top: 18px;
-  border-top: 1px solid var(--line);
+  padding-top: 4px;
 }
 
 .featured-title {
-  margin-bottom: 6px;
   font-family: var(--font-mono);
   font-size: 11px;
   font-weight: 500;
@@ -228,63 +228,157 @@ body.pointing {
   color: var(--text-muted);
 }
 
-.featured-list {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  margin: 0 -10px;              /* rows line up with the text above; the hover box sticks out */
-  list-style: none;
+.constellation {
+  position: relative;
+  height: 214px;                /* matches the 440 x 214 grid in planets.js */
 }
 
-.featured-item {
-  display: flex;
-  align-items: center;
-  gap: 14px;
+.constellation-lines {
+  position: absolute;
+  inset: 0;
   width: 100%;
-  padding: 8px 10px;
+  height: 100%;
+  overflow: visible;
+}
+
+.constellation-lines path {
+  fill: none;
+  stroke: rgba(255, 255, 255, 0.24);
+  stroke-width: 1;
+  stroke-dasharray: 3 4;
+  vector-effect: non-scaling-stroke;   /* dashes stay the same when the column stretches */
+}
+
+/* each star is a button sitting exactly on its point; its parts hang off it */
+.cstar {
+  position: absolute;
+  width: 0;
+  height: 0;
+  padding: 0;
   font: inherit;
   color: inherit;
-  text-align: left;
   background: none;
-  border: 1px solid transparent;
-  border-radius: var(--radius);
+  border: 0;
   cursor: pointer;
-  transition: background-color 0.15s, border-color 0.15s;
+  transition: opacity 0.15s;
 }
 
-.featured-item:hover {
-  background: var(--panel-glass);
-  border-color: var(--line-strong);
+.cstar:focus-visible {
+  outline: none;
 }
 
-.featured-planet {
-  flex-shrink: 0;
-  width: 40px;
-  height: 40px;
+/* a soft halo, a thin cross and a bright dot */
+.cstar-glyph {
+  position: absolute;
+  left: -15px;
+  top: -15px;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle, var(--star) 0 3px, transparent 3.5px),
+    linear-gradient(var(--star), var(--star)) center / 20px 1px no-repeat,
+    linear-gradient(var(--star), var(--star)) center / 1px 20px no-repeat,
+    radial-gradient(circle, color-mix(in srgb, var(--star) 30%, transparent) 0, transparent 15px);
+  transition: transform 0.15s;
 }
 
-.featured-text {
+.cstar-tick {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 1px;
+  height: 1px;
+  overflow: visible;
+}
+
+.cstar-tick path {
+  fill: none;
+  stroke: rgba(255, 255, 255, 0.32);
+  stroke-width: 1;
+  transition: stroke 0.15s;
+}
+
+/* name + tag, at the end of the tick */
+.cstar-label {
+  position: absolute;
+  left: 40px;
   display: flex;
   flex-direction: column;
-  min-width: 0;
+  text-align: left;
+  white-space: nowrap;
+  text-shadow: 0 1px 8px rgba(2, 4, 10, 0.95);
 }
 
-.featured-name {
-  font-size: 16px;
+.cstar-up .cstar-label {
+  top: -29px;                   /* the name lines up with the end of the tick */
+}
+
+.cstar-down .cstar-label {
+  top: 11px;
+}
+
+.cstar-name {
+  font-size: 14px;
   font-weight: 600;
-  line-height: 1.35;
+  line-height: 18px;
   color: var(--text);
   transition: color 0.15s;
 }
 
-.featured-item:hover .featured-name {
+.cstar-tag {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  line-height: 14px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+/* the faint "+ N more" star: smaller, grey, label beside it */
+.cstar-more .cstar-glyph {
+  transform: scale(0.7);
+  opacity: 0.8;
+}
+
+.cstar-more .cstar-label {
+  left: 14px;
+  top: -7px;
+}
+
+/* pointing at a star: it brightens, the others step back */
+.cstar:hover .cstar-glyph,
+.cstar:focus-visible .cstar-glyph {
+  transform: scale(1.25);
+}
+
+.cstar-more:hover .cstar-glyph,
+.cstar-more:focus-visible .cstar-glyph {
+  transform: scale(0.9);
+  opacity: 1;
+}
+
+.cstar:hover .cstar-name,
+.cstar:focus-visible .cstar-name,
+.cstar-more:hover .cstar-tag,
+.cstar-more:focus-visible .cstar-tag {
   color: var(--accent);
 }
 
-.featured-summary {
-  font-size: 13px;
-  line-height: 1.45;
-  color: var(--text-muted);
+.cstar:hover .cstar-tick path,
+.cstar:focus-visible .cstar-tick path {
+  stroke: var(--accent);
+}
+
+.cstar:focus-visible .cstar-name,
+.cstar-more:focus-visible .cstar-tag {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.constellation:has(.cstar:hover) .cstar:not(:hover),
+.constellation:has(.cstar:focus-visible) .cstar:not(:focus-visible) {
+  opacity: 0.45;
 }
 
 /* Square buttons that show an icon instead of text */
@@ -299,32 +393,54 @@ body.pointing {
   height: 20px;
 }
 
-/* Name + role at the top of the link column */
+/* Name, a short orange leader with a star on it, then the role beside it */
 .nameplate {
-  margin-bottom: -4px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 14px;
 }
 
 .name {
-  font-size: clamp(30px, 3.2vw, 46px);
+  font-size: clamp(30px, 3vw, 40px);
   font-weight: 600;
-  line-height: 1.1;
+  line-height: 1;
   letter-spacing: -0.015em;
   color: var(--text);
   text-shadow: 0 2px 18px rgba(2, 4, 10, 0.8);   /* keeps it readable over bright stars */
 }
 
+.name-lead {
+  position: relative;
+  flex: 0 0 32px;
+  height: 1px;
+  background: var(--accent);
+}
+
+.name-lead::before {
+  content: '';
+  position: absolute;
+  left: -3px;
+  top: -3px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 10px var(--accent);
+}
+
 .role {
-  margin-top: 10px;
   font-family: var(--font-mono);
-  font-size: clamp(12px, 0.95vw, 14px);
+  font-size: 11px;
   font-weight: 500;
+  line-height: 1.4;
   letter-spacing: 0.14em;
   text-transform: uppercase;
   color: var(--accent);
   text-shadow: 0 1px 8px rgba(2, 4, 10, 0.9);
 }
 
-/* "Scroll to fly ↓" at the bottom of the first screen, above the dashboard */
+/* "Scroll to fly ↓" at the bottom of the first screen, above the journal button */
 .scroll-hint {
   position: absolute;
   left: 50vw;                   /* centre of the screen (the hero column is narrower) */
@@ -417,12 +533,20 @@ body.pointing {
   pointer-events: none;
 }
 
+/* The gap between the first screen and the first solar system.
+   40vh puts the first planets as far from the start as the systems are
+   from each other (bigger = a longer empty stretch before the projects). */
+#about {
+  min-height: 40vh;
+}
+
 #projects {
   pointer-events: none;
 }
 
 .system {
-  min-height: 140vh;            /* taller = systems further apart in space */
+  min-height: 210vh;            /* taller = systems further apart in space
+                                   (210vh x TURN_PER_SCREEN 0.4 = the same spacing as before) */
   pointer-events: none;
 }
 
@@ -657,6 +781,39 @@ body.pointing {
 
 .journal-system {
   margin-top: 32px;
+}
+
+/* One role on the Experience page */
+.job {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-bottom: 28px;
+}
+
+.job + .job {
+  padding-top: 28px;
+  border-top: 1px solid var(--line);
+}
+
+.job-title {
+  font-size: 19px;
+  font-weight: 600;
+  line-height: 1.35;
+  color: var(--text);
+}
+
+.journal-page .job-meta {
+  margin: -6px 0 0;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.journal-page .job p {
+  margin-bottom: 0;
 }
 
 /* "● WORK ─────────" */
@@ -1053,12 +1210,10 @@ body.pointing {
     font-size: 15px;
   }
 
-  .featured {
-    padding-top: 12px;
-  }
-
-  .featured-item {
-    padding-block: 6px;
+  /* a flatter constellation (planets.js squeezes y by --squash) */
+  .constellation {
+    --squash: 0.86;
+    height: 184px;
   }
 }
 
@@ -1088,12 +1243,17 @@ body.pointing {
   }
 
   .name {
-    font-size: 32px;
+    font-size: 30px;
   }
 
-  .role {
-    font-size: 12px;
+  .nameplate {
+    column-gap: 12px;
   }
+
+  .name-lead {
+    flex-basis: 24px;
+  }
+
 
   .pitch {
     font-size: 16px;
@@ -1113,7 +1273,9 @@ body.pointing {
   .slide img { animation: none; }
   .btn,
   .project,
-  .featured-item,
-  .featured-name,
+  .cstar,
+  .cstar-glyph,
+  .cstar-name,
+  .cstar-tick path,
   .journal-tabs [role="tab"] { transition: none; }
 }

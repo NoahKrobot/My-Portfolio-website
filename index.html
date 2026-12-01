@@ -6,10 +6,10 @@
   <title>Noah Krobot · Full-Stack Developer</title>
 
   <!-- Fonts: IBM Plex Sans for text and headings, IBM Plex Mono for small labels
-       and buttons. Press Start 2P is only used by the cockpit HUD (hud.js). -->
+       and buttons (the cockpit HUD in hud.js uses them too). -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&family=Press+Start+2P&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
 
   <link rel="stylesheet" href="styles.css">
 </head>
@@ -28,7 +28,8 @@
     <div class="hero-links">
       <div class="nameplate">
         <h1 class="name">Noah Krobot</h1>
-        <p class="role">Full-Stack Developer</p>
+        <span class="name-lead" aria-hidden="true"></span>
+        <p class="role">Full-stack<br>developer</p>
       </div>
 
       <!-- TODO: your own words. One or two sentences: what you build and your best proof. -->
@@ -57,13 +58,13 @@
         <span class="gh-caption">GitHub contributions in the last year</span>
       </p>
 
-      <!-- Featured work: planets.js lists every project marked data-featured in the
-           journal here (the attribute's text is the one-line summary under its name).
-           Click one to open it straight away, no flying needed. -->
-      <section class="featured" aria-labelledby="featured-title">
+      <!-- Featured work: planets.js draws the first 3 projects marked data-featured
+           in the journal here as a small constellation (the attribute's text is the
+           short tag under each name). Click a star to open that project straight away. -->
+      <!-- <section class="featured" aria-labelledby="featured-title">
         <h2 class="featured-title" id="featured-title">Featured work</h2>
-        <ul class="featured-list" id="featured-list"></ul>
-      </section>
+        <div class="constellation" id="constellation"></div>
+      </section> -->
     </div>
 
     <p class="scroll-hint" aria-hidden="true">
@@ -105,6 +106,7 @@
     <div class="journal-tabs" role="tablist">
       <button type="button" role="tab" data-tab="instructions">Instructions</button>
       <button type="button" role="tab" data-tab="about">About me</button>
+      <button type="button" role="tab" data-tab="experience">Experience</button>
       <button type="button" role="tab" data-tab="projects">Projects</button>
       <button type="button" role="tab" data-tab="contact">Contact</button>
     </div>
@@ -121,7 +123,7 @@
         <ul class="journal-list">
           <li><b>Scroll</b> to steer the ship. You'll turn past three solar systems, one for each kind of project.</li>
           <li><b>Click a planet</b> to land on it and read about that project.</li>
-          <li>The big planets are shortcuts: the <b>orange ringed planet</b> opens Projects, the <b>small blue planet</b> opens About me, and the <b>blue giant</b> opens Contact.</li>
+          <li>The big planets are shortcuts: the <b>gold planet</b> opens Experience, the <b>orange ringed planet</b> (just off to the right, scroll to reach it) opens Projects, the <b>small blue planet</b> opens About me, and the <b>blue giant</b> opens Contact.</li>
           <li>Click the <b>star chart</b> (bottom-right) to fly anywhere on the route. Each dot is a planet.</li>
           <li>Press <b>H</b> to hide or show the cockpit HUD.</li>
           <li>Open this journal any time with the button at the bottom of the screen.</li>
@@ -134,6 +136,37 @@
           Write a short intro here: who you are, what you love building,
           and what kind of role you're looking for.
         </p>
+      </section>
+
+      <!--
+        EXPERIENCE (opened by the gold planet)
+        One .job per role, newest first. To add a role, copy a whole <article class="job">.
+      -->
+      <section class="journal-page" data-page="experience" role="tabpanel">
+        <h3>Experience</h3>
+
+        <!-- TODO: check the company name and dates -->
+        <article class="job">
+          <h4 class="job-title">Full-Stack Developer</h4>
+          <p class="job-meta">Certus sustavi &middot; Dec 2025 &ndash; Nov 2026</p>
+          <p>Sole developer of Ordo, the company's work-order and maintenance-contract system, from gathering requirements to running it in production.</p>
+          <ul class="journal-list">
+            <li>Designed and built the ASP.NET Core API, PostgreSQL database and background services, including a monthly Excel report emailed to the office.</li>
+            <li>Built the Electron and React desktop app that technicians and office staff use every day, with offline work orders, signatures and PDF export.</li>
+            <li>Set up and secured the Linux production server (Tailscale, systemd, rate limiting) and the GitHub Actions pipeline that builds the installers.</li>
+            <li>Cut a 364-contract PDF import from about 50 seconds to 8 by parsing in parallel.</li>
+          </ul>
+          <ul class="tags">
+            <li>C#</li>
+            <li>.NET 8</li>
+            <li>PostgreSQL</li>
+            <li>React</li>
+            <li>Electron</li>
+            <li>Linux</li>
+          </ul>
+        </article>
+
+        <!-- TODO: add your other roles here (copy the <article class="job"> above) -->
       </section>
 
       <!--
@@ -150,8 +183,8 @@
                         loads until the pop-up opens, so the images don't slow the page.
         A <div class="slideshow"> of <img>s becomes a slideshow with < > buttons;
         each image's alt text is also shown as its caption.
-        data-featured="one-line summary" also lists the project under
-        "Featured work" on the first screen.
+        data-featured="short tag" also shows the project as a star under
+        "Featured work" on the first screen (first 3 only; keep tags to 1-3 words).
       -->
       <section class="journal-page" data-page="projects" role="tabpanel">
         <h3>Projects</h3>
@@ -166,7 +199,7 @@
             <a class="project-link" href="#">View project &rarr;</a>
           </article>
 
-          <article class="project" data-planet="ember" data-featured="Production desktop app · .NET, React, PostgreSQL">
+          <article class="project" data-planet="ember" data-featured="In production">
             <h5>Certus radni nalozi</h5>
             <p class="project-name">ORDO &ndash; Work orders &amp; service contracts</p>
             <ul class="tags">
@@ -238,7 +271,7 @@
         <div class="journal-system" data-system="college">
           <h4 class="system-title">College</h4>
 
-          <article class="project" data-planet="slate" data-featured="Team platform · Scrum Master, Redis workers">
+          <article class="project" data-planet="slate" data-featured="Team lead">
             <h5>Aiclipse</h5>
             <ul class="tags">
               <li>COMMUNITY</li>
@@ -467,7 +500,7 @@
             </template>
           </article>
 
-          <article class="project" data-planet="jungle" data-featured="Mobile app · React Native, Firebase, Cloud Vision">
+          <article class="project" data-planet="jungle" data-featured="Mobile + AI">
             <h5>PhotoBond</h5>
             <p>A shared photo album for events and trips that sorts its own photos and closes when the event ends.</p>
             <a class="project-link" href="#">View project &rarr;</a>
