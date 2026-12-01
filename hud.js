@@ -8,7 +8,7 @@
 // =====================================================
 
 const HUD_COLOR = 'rgba(255, 154, 61, 0.8)';    // main orange lines
-const HUD_DIM = 'rgba(200, 182, 255, 0.45)';    // secondary lavender lines
+const HUD_DIM = 'rgba(170, 190, 220, 0.4)';     // secondary steel-blue lines
 const HUD_BRIGHT = '#ffd08a';                    // highlights and readouts
 const HUD_PX = 2;                 // size of one HUD "pixel" in screen pixels
 const DEGREES_PER_SCREEN = 60;    // compass degrees for one screen width of turning
@@ -108,6 +108,7 @@ function drawInnerFrame(W, H) {
   const left = snap(Math.max(90, W * 0.12)), right = snap(W - Math.max(90, W * 0.12));
   const top = 88, bottom = snap(H - 196);   // clear of the compass and the roll gauge
   if (bottom - top < 160) return;           // screen too short for it
+  if (W < 700) return;                      // phones: the name and planets need the room
   const cx = (left + right) / 2, cy = snap((top + bottom) / 2);
 
   // long corner arms: each one reaches a quarter of the way along its side
@@ -125,6 +126,12 @@ function drawInnerFrame(W, H) {
       hctx.fillStyle = HUD_COLOR;
       hctx.fillRect(snap(x), snap(y), 4, 4);
     }
+  }
+
+  // keep the frame lines out from behind your name and featured work
+  // (keepOut is the name column's screen area, measured in script.js)
+  if (keepOut) {
+    hctx.clearRect(keepOut.left, keepOut.top, keepOut.right - keepOut.left, keepOut.bottom - keepOut.top);
   }
 }
 
@@ -168,14 +175,15 @@ let chartHover = null;   // the planet dot under the mouse, if any
 // the camera position that puts the planet in the middle of the screen, plus half a screen.
 function chartObjects() {
   const along = (X, p) => (X - w / 2) / p + w / 2;
+  const spots = shortcutSpots();   // script.js
   return [
-    { link: ringedLink, u: along(w * 0.78, PARALLAX.planets), v: 0.32, color: COLORS.orangePlanet[4] },
-    { link: aboutLink, u: along(w * 0.14, PARALLAX.smallPlanet), v: 0.8, color: COLORS.purplePlanet[3] },
-    { link: contactLink, u: along(w * 0.8 + contactCam, PARALLAX.planets), v: 0.55, color: COLORS.purplePlanet[3] },
+    { link: ringedLink, u: along(w * spots.ringed[0], PARALLAX.planets), v: spots.ringed[1], color: COLORS.orangePlanet[4] },
+    { link: aboutLink, u: along(w * spots.about[0], PARALLAX.smallPlanet), v: spots.about[1], color: COLORS.bluePlanet[3] },
+    { link: contactLink, u: along(w * spots.giant[0] + contactCam, PARALLAX.planets), v: spots.giant[1], color: COLORS.bluePlanet[3] },
     ...projectPlanets.map(p => ({
       link: p.clickable,
-      u: along(w * p.slot[0] + p.anchor, PARALLAX.planets),
-      v: p.slot[1],
+      u: along(w * planetSlot(p)[0] + p.anchor, PARALLAX.planets),
+      v: planetSlot(p)[1],
       color: p.type.palette[Math.floor(p.type.palette.length * 0.65)],
     })),
   ].filter(o => Number.isFinite(o.u));
@@ -201,7 +209,7 @@ function drawStarChart(W, H) {
   const toY = v => y0 + pad + v * (boxH - pad * 2 - 14);   // leave room for the ship at the bottom
 
   // box + faint dot grid
-  hctx.fillStyle = 'rgba(11, 4, 32, 0.7)';
+  hctx.fillStyle = 'rgba(4, 6, 13, 0.7)';
   hctx.fillRect(x0, y0, boxW, boxH);
   hline(x0, x0 + boxW, y0, HUD_COLOR);
   hline(x0, x0 + boxW, y0 + boxH, HUD_COLOR);
@@ -209,7 +217,7 @@ function drawStarChart(W, H) {
   vline(x0 + boxW, y0, y0 + boxH, HUD_COLOR);
   for (let gx = x0 + 12; gx < x0 + boxW; gx += 16) {
     for (let gy = y0 + 12; gy < y0 + boxH; gy += 16) {
-      hctx.fillStyle = 'rgba(200, 182, 255, 0.15)';
+      hctx.fillStyle = 'rgba(170, 190, 220, 0.15)';
       hctx.fillRect(snap(gx), snap(gy), HUD_PX, HUD_PX);
     }
   }
@@ -329,7 +337,7 @@ function drawScanPanel(W, H, time) {
   const before = hctx.globalAlpha;
   hctx.globalAlpha = before * fade;
 
-  hctx.fillStyle = 'rgba(11, 4, 32, 0.8)';
+  hctx.fillStyle = 'rgba(4, 6, 13, 0.8)';
   hctx.fillRect(x, y, boxW, boxH);
   hline(x, x + boxW, y, HUD_COLOR);
   hline(x, x + boxW, y + boxH, HUD_COLOR);
@@ -346,7 +354,7 @@ function drawScanPanel(W, H, time) {
   const progress = reduceMotion ? 1 : clamp((time - scanSince) / 300);
   text('SCAN', x + 10, y + 24, HUD_DIM);
   for (let i = 0; i < 8; i++) {
-    hctx.fillStyle = i < Math.round(progress * 8) ? HUD_COLOR : 'rgba(42, 21, 80, 0.9)';
+    hctx.fillStyle = i < Math.round(progress * 8) ? HUD_COLOR : 'rgba(22, 34, 54, 0.9)';
     hctx.fillRect(x + 54 + i * 12, y + 24, 8, 8);
   }
 
@@ -357,6 +365,28 @@ function drawScanPanel(W, H, time) {
   }
 
   hctx.globalAlpha = before;
+}
+
+// System readout under the compass: "ENTERING WORK SYSTEM" blinks as you arrive in a
+// solar system, then its name stays there (dimmer) while you're in it. Uses planets.js.
+let readoutSystem = null;
+let readoutSince = 0;
+
+function drawSystemReadout(W, time) {
+  const sys = currentSystem();
+  if (sys !== readoutSystem) { readoutSystem = sys; readoutSince = time; }
+  if (!sys) return;
+
+  const age = time - readoutSince;
+  const color = sys.theme ? sys.theme.accent : HUD_BRIGHT;
+  if (age < 2000 && !reduceMotion) {
+    if (Math.floor(age / 250) % 2 === 0) text('ENTERING ' + sys.name, W / 2, 78, color, 'center');
+  } else {
+    const before = hctx.globalAlpha;
+    hctx.globalAlpha = before * 0.7;
+    text(sys.name, W / 2, 78, color, 'center');
+    hctx.globalAlpha = before;
+  }
 }
 
 // Side gauge: THR (thrust: how fast you're turning) on the right
@@ -393,7 +423,7 @@ function gauge(x, H, value, label, hot) {
 
   for (let i = 0; i < count; i++) {
     const on = i < lit;
-    hctx.fillStyle = !on ? 'rgba(42, 21, 80, 0.8)'
+    hctx.fillStyle = !on ? 'rgba(22, 34, 54, 0.8)'
       : hot && i >= count * 0.8 ? HUD_BRIGHT      // top of the thrust bar glows
       : HUD_COLOR;
     hctx.fillRect(snap(x), bottom - (i + 1) * (segH + gap), w, segH);
@@ -408,7 +438,7 @@ function drawDashboard(W, H, time) {
   const x0 = snap(W / 2 - dw / 2), y0 = snap(H - dh), x1 = x0 + dw;
 
   // body with stepped (pixel) top corners
-  hctx.fillStyle = 'rgba(28, 13, 66, 0.85)';
+  hctx.fillStyle = 'rgba(12, 18, 32, 0.85)';
   hctx.fillRect(x0 + step * 2, y0, dw - step * 4, dh);
   hctx.fillRect(x0 + step, y0 + step, dw - step * 2, dh - step);
   hctx.fillRect(x0, y0 + step * 2, dw, dh - step * 2);
@@ -427,7 +457,7 @@ function drawDashboard(W, H, time) {
   if (W < 700) return;                   // phones: just the panel, no room for lights
 
   // indicator lights: 2 rows x 5 on each side of the button, each blinking at its own pace
-  const colors = [HUD_COLOR, HUD_BRIGHT, '#c8b6ff', '#e0622b'];
+  const colors = [HUD_COLOR, HUD_BRIGHT, '#a9bcd8', '#e0622b'];
   const size = 6, spacing = 14, clusterW = 4 * spacing + size;
   for (const side of [-1, 1]) {
     const cx = side < 0 ? W / 2 - 144 - clusterW : W / 2 + 144;
@@ -438,14 +468,14 @@ function drawDashboard(W, H, time) {
         const steady = hash(id, 4, 5) > 0.7;          // some lights just stay on
         const on = reduceMotion || steady ||
           Math.floor((time + hash(id, 3, 5) * period) / period) % 2 === 0;
-        hctx.fillStyle = on ? colors[Math.floor(hash(id, 1, 9) * colors.length)] : 'rgba(42, 21, 80, 0.9)';
+        hctx.fillStyle = on ? colors[Math.floor(hash(id, 1, 9) * colors.length)] : 'rgba(22, 34, 54, 0.9)';
         hctx.fillRect(snap(cx + c * spacing), y0 + 24 + r * spacing, size, size);
       }
     }
     // three little switches under the lights
     for (let i = 0; i < 3; i++) {
       const sx = snap(cx + 4 + i * 22), sy = y0 + 56;
-      hctx.fillStyle = 'rgba(11, 4, 32, 0.9)';
+      hctx.fillStyle = 'rgba(4, 6, 13, 0.9)';
       hctx.fillRect(sx, sy, 6, 14);
       hctx.fillStyle = HUD_DIM;
       hctx.fillRect(sx, hash(i, side + 2, 3) > 0.5 ? sy : sy + 8, 6, 6);
@@ -477,9 +507,10 @@ function drawHUD(time) {
   drawStarChart(W, H);
   drawScanPanel(W, H, time);   // after the chart: it sits on top of it
   drawHint(W, H);
+  drawSystemReadout(W, time);
   drawTargetLock(time);
 
-  // square pointer cursor while over the star chart
+  // hand cursor while over the star chart
   if (overChart(pointer.x, pointer.y) && isBackground(document.elementFromPoint(pointer.x, pointer.y))) {
     document.body.classList.add('pointing');
   }

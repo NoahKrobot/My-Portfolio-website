@@ -27,25 +27,65 @@ const PARALLAX = {
   background: 0.25,
   stars: [0.4, 0.55, 0.7],   // far, mid, near
   smallPlanet: 0.75,
+  suns: 0.8,                 // a little further away than the planets
   planets: 1,
 };
 
 const COLORS = {
-  sky:          ['#0b0420', '#130830', '#1c0d42', '#261253', '#311661'],
-  nebulaPurple: ['#3b1767', '#5a2491', '#8443c2', '#b27ae6'],
-  nebulaOrange: ['#5a1d45', '#9a3438', '#d65a2c', '#ff9a3d'],
-  orangePlanet: ['#2a0b2e', '#5e1a33', '#a3332f', '#e0622b', '#ff9a3d', '#ffd08a'],
-  purplePlanet: ['#1d0c38', '#3d1a6b', '#6a33a8', '#9d63dc', '#caa3ff'],
-  purpleRing:   ['#4a2380', '#9b6be0', '#d2b4ff'],
-  orangeRing:   ['#7a1f2b', '#e0622b', '#ffd08a'],
-  moon:         ['#241a3d', '#4a3d6e', '#7d6fa6', '#bfb3e0'],
-  stars:        ['#5b4a8a', '#c8b6ff', '#fff4e0', '#ffc56b'],
+  // Midnight navy: a near-black blue sky and steel-blue clouds, so the orange
+  // is the only warm colour and stands out
+  sky:          ['#04060d', '#070c18', '#0b1324', '#101b31', '#15233e'],
+  nebulaCool:   ['#122640', '#1b3a5e', '#2c5a85', '#5f8fb8'],
+  nebulaOrange: ['#3a1810', '#7a2e16', '#c4541f', '#ff9a3d'],
+  orangePlanet: ['#1a0c0a', '#4a1a12', '#a3332f', '#e0622b', '#ff9a3d', '#ffd08a'],
+  bluePlanet:   ['#0c1424', '#1c2e4a', '#36557c', '#6b8fb8', '#b4cbe6'],
+  steelRing:    ['#2a3a52', '#8098b8', '#d0dcec'],
+  orangeRing:   ['#5a1d14', '#e0622b', '#ffd08a'],
+  moon:         ['#161a22', '#30384a', '#5c6680', '#a6b0c4'],
+  stars:        ['#3c4a66', '#a9bcd8', '#f4f1ea', '#ffc56b'],
   shooting:     ['#fff4e0', '#ffd08a', '#ff9a3d', '#e0622b', '#9a3438'],
+};
+
+// Each solar system's own look (matched by data-system in index.html).
+// While you're in a system, its nebula colours fade in over the normal blue + orange.
+//   nebulaCool / nebulaOrange     replace the two cloud colours (dark → bright)
+//   sun                           the system's pixel sun (dark glow → white-hot core)
+//   accent                        colour of the HUD's "ENTERING ..." readout
+const SYSTEM_THEMES = {
+  work: {      // warm: deep red clouds, golden dust, an amber sun
+    nebulaCool: ['#3a1218', '#6e1e24', '#a8342e', '#d8604a'],
+    nebulaOrange: ['#6b2a12', '#b0521c', '#e88a2c', '#ffc56b'],
+    sun: ['#7a2f12', '#e0622b', '#ff9a3d', '#ffd08a', '#fff4d0'],
+    accent: '#ffc56b',
+  },
+  college: {   // icy: bright steel-blue clouds, silver dust, a white-blue sun
+    nebulaCool: ['#16304a', '#24507a', '#4a80b0', '#a0c8e8'],
+    nebulaOrange: ['#28323e', '#46566a', '#7890a8', '#c8d6e6'],
+    sun: ['#1c3450', '#4a7ab0', '#9cc4ec', '#e0eeff', '#ffffff'],
+    accent: '#a9c8ec',
+  },
+  ai: {        // teal: blue clouds, mint dust, a cyan sun
+    nebulaCool: ['#10294f', '#174a7a', '#2678a8', '#56b8d8'],
+    nebulaOrange: ['#123f40', '#1c6e66', '#33a890', '#8ee8c4'],
+    sun: ['#103a4a', '#1a6b8a', '#3fb8d0', '#9cecf0', '#f0ffff'],
+    accent: '#7fe3e0',
+  },
 };
 
 const canvas = document.getElementById('space');
 const ctx = canvas.getContext('2d');
 const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+// true on phone-sized screens (the same 700px line as hud.js and styles.css)
+const isNarrow = () => window.innerWidth < 700;
+
+// Where the three shortcut planets sit, as [x, y] fractions of the screen.
+// Phones get their own spots: lower down (the name is at the top) and not off the edge.
+function shortcutSpots() {
+  return isNarrow()
+    ? { ringed: [0.62, 0.62], about: [0.16, 0.84], giant: [0.6, 0.55] }
+    : { ringed: [0.78, 0.32], about: [0.26, 0.82], giant: [0.8, 0.55] };
+}
 
 // The scene is drawn here first (a bit bigger than the screen, so the
 // corners are still filled when we tilt), then copied rotated to the screen.
@@ -140,26 +180,48 @@ const NEBULA_STRENGTH = 0.8; // 1 = bold clouds, lower = calmer background
 
 // A seamless panorama: it repeats sideways, so you can turn forever.
 // bw must be a multiple of 100 so the noise lines up at the seam.
+// Returns the same picture in several colourings: { base, work, college, ai }.
 function renderBackground(bw, bh) {
-  return makeLayer(bw, bh, (x, y) => {
-    const sy = (y - margin) / h;
-    const sky = COLORS.sky[pickIndex(COLORS.sky.length, sy, x, y)];
+  // First work out which colour each pixel gets, like a paint-by-numbers sheet:
+  //   0-9 = sky shade, 10-19 = orange cloud shade, 20-29 = blue cloud shade.
+  // (The noise is the slow part, so it's only done once.)
+  const numbers = new Uint8Array(bw * bh);
+  for (let y = 0; y < bh; y++) {
+    for (let x = 0; x < bw; x++) {
+      numbers[y * bw + x] = backgroundNumber(x, y, bw);
+    }
+  }
 
-    // A wavy "milky way" band where the nebula clouds live
-    const wave = Math.cos((x / bw) * Math.PI * 2 * 2);
-    const band = clamp(1 - Math.abs(sy - (0.5 + 0.33 * wave)) * 3);
-    if (band <= 0) return sky;
-
-    const orange = clamp((fbm(x * 0.03, y * 0.03, 50, bw * 0.03) - 0.5) * 3) * band;
-    const o = pickIndex(COLORS.nebulaOrange.length + 1, orange * NEBULA_STRENGTH * 0.85, x, y);
-    if (o > 0) return COLORS.nebulaOrange[o - 1];
-
-    const purple = clamp((fbm(x * 0.02, y * 0.02, 1, bw * 0.02) - 0.35) * 2.5) * band;
-    const p = pickIndex(COLORS.nebulaPurple.length + 1, purple * NEBULA_STRENGTH * 0.8, x, y);
-    if (p > 0) return COLORS.nebulaPurple[p - 1];
-
-    return sky;
+  // ...then paint that sheet with each set of colours
+  const paint = (cool, orange) => makeLayer(bw, bh, (x, y) => {
+    const n = numbers[y * bw + x];
+    return n < 10 ? COLORS.sky[n] : n < 20 ? orange[n - 10] : cool[n - 20];
   });
+  const versions = { base: paint(COLORS.nebulaCool, COLORS.nebulaOrange) };
+  for (const [id, theme] of Object.entries(SYSTEM_THEMES)) {
+    versions[id] = paint(theme.nebulaCool, theme.nebulaOrange);
+  }
+  return versions;
+}
+
+function backgroundNumber(x, y, bw) {
+  const sy = (y - margin) / h;
+  const sky = pickIndex(COLORS.sky.length, sy, x, y);
+
+  // A wavy "milky way" band where the nebula clouds live
+  const wave = Math.cos((x / bw) * Math.PI * 2 * 2);
+  const band = clamp(1 - Math.abs(sy - (0.5 + 0.33 * wave)) * 3);
+  if (band <= 0) return sky;
+
+  const orange = clamp((fbm(x * 0.03, y * 0.03, 50, bw * 0.03) - 0.5) * 3) * band;
+  const o = pickIndex(COLORS.nebulaOrange.length + 1, orange * NEBULA_STRENGTH * 0.85, x, y);
+  if (o > 0) return 10 + o - 1;
+
+  const cool = clamp((fbm(x * 0.02, y * 0.02, 1, bw * 0.02) - 0.35) * 2.5) * band;
+  const p = pickIndex(COLORS.nebulaCool.length + 1, cool * NEBULA_STRENGTH * 0.8, x, y);
+  if (p > 0) return 20 + p - 1;
+
+  return sky;
 }
 
 const LIGHT = [-0.5, -0.55, 0.67].map((v, _, a) => v / Math.hypot(...a)); // light from top-left
@@ -197,6 +259,40 @@ function renderPlanet(R, palette, ringPalette, seed, tilt = RING_TILT) {
     light = light * 0.85 + 0.1;
     light += (fbm(nx * 2 + 10, ny * 6, seed) - 0.5) * 0.5;
     return palette[pickIndex(palette.length, light, x, y)];
+  });
+
+  return { canvas: layer, c };
+}
+
+// A pixel sun: a bright core, a dithered glow around it and four little light spikes.
+// palette goes from the faint outer glow to the white-hot centre (5 colours).
+function renderSun(r, palette, seed) {
+  const reach = r * 3.2;                       // how far the spikes reach
+  const size = Math.ceil(reach * 2) + 2;
+  const c = size / 2;
+
+  const layer = makeLayer(size, size, (x, y) => {
+    const dx = x + 0.5 - c, dy = y + 0.5 - c;
+    const d = Math.hypot(dx, dy);
+
+    // core: hottest in the middle, with a little boiling surface texture
+    if (d <= r) {
+      const heat = 1 - (d / r) ** 2 * 0.55 + (fbm(dx * 0.4 + seed, dy * 0.4, seed) - 0.5) * 0.35;
+      return palette[1 + pickIndex(palette.length - 1, heat, x, y)];
+    }
+
+    // spikes along the four main directions, thinning out towards the tips
+    const onSpike = (Math.abs(dx) < 1 || Math.abs(dy) < 1) && d < reach;
+    if (onSpike) {
+      const t = 1 - (d - r) / (reach - r);
+      return palette[pickIndex(4, t * 0.9 + 0.1, x, y)];
+    }
+
+    // soft glow: dithered rings that fade out
+    const fall = 1 - (d - r) / (r * 1.4);      // 1 at the core's edge, 0 where the glow ends
+    if (fall <= 0) return null;
+    const i = pickIndex(3, fall * fall * 0.6, x, y);   // 0 = empty, 1-2 = the two darkest colours
+    return i > 0 ? palette[i - 1] : null;
   });
 
   return { canvas: layer, c };
@@ -286,13 +382,13 @@ function setup() {
   background = renderBackground(Math.max(800, Math.ceil((sceneW * 2) / 100) * 100), sceneH);
 
   R = Math.max(10, Math.round(Math.min(w, h) * 0.14));
-  ringedPlanet = renderPlanet(R, COLORS.orangePlanet, COLORS.purpleRing, 11);
+  ringedPlanet = renderPlanet(R, COLORS.orangePlanet, COLORS.steelRing, 11);
   ringedPlanet.outline = makeOutline(ringedPlanet.canvas);
   moon = renderPlanet(Math.max(2, Math.round(R * 0.2)), COLORS.moon, null, 3);
-  smallPlanet = renderPlanet(Math.max(4, Math.round(R * 0.35)), COLORS.purplePlanet, null, 5);
+  smallPlanet = renderPlanet(Math.max(4, Math.round(R * 0.35)), COLORS.bluePlanet, null, 5);
   smallPlanet.radius = Math.max(4, Math.round(R * 0.35));
   smallPlanet.outline = makeOutline(smallPlanet.canvas);
-  giantPlanet = renderPlanet(Math.round(R * 1.3), COLORS.purplePlanet, COLORS.orangeRing, 21, 0.25);
+  giantPlanet = renderPlanet(Math.round(R * 1.3), COLORS.bluePlanet, COLORS.orangeRing, 21, 0.25);
   giantPlanet.radius = Math.round(R * 1.3);
   giantPlanet.outline = makeOutline(giantPlanet.canvas);
 
@@ -401,7 +497,20 @@ function drawOutline(sprite, x, y) {
   );
 }
 
+// Pause all of this while the journal or a project is open: it's hidden behind
+// the dark backdrop anyway, and it saves battery. Picks up again on close.
+let paused = false;
+const isDialogOpen = () => !!document.querySelector('dialog[open]');
+document.querySelectorAll('dialog').forEach(d => d.addEventListener('close', () => {
+  if (!paused || isDialogOpen()) return;   // e.g. a project closed while the journal is still open
+  paused = false;
+  lastTime = performance.now();            // no big jump after the pause
+  requestAnimationFrame(frame);
+}));
+
 function frame(time) {
+  if (isDialogOpen() && !reduceMotion) { paused = true; return; }   // the close listener restarts it
+
   const dt = clamp((time - lastTime) / 16.67 || 0, 0, 3); // 1 = one 60fps frame (never negative)
   lastTime = time;
 
@@ -435,26 +544,38 @@ function frame(time) {
 
   // ---- 1. Draw the scene (not rotated yet) ----
   sctx.imageSmoothingEnabled = false;  // scale art up as crisp blocks, never blurry
-  const bw = background.width;
+  const bw = background.base.width;
   const bgOffset = (((cam * PARALLAX.background) % bw) + bw) % bw;
-  for (let x = -bgOffset; x < sceneW; x += bw) {  // tile the panorama
-    sctx.drawImage(background, toScreen(x), 0, bw * PIXEL, background.height * PIXEL);
+  const drawPanorama = image => {
+    for (let x = -bgOffset; x < sceneW; x += bw) {  // tile the panorama
+      sctx.drawImage(image, toScreen(x), 0, bw * PIXEL, image.height * PIXEL);
+    }
+  };
+  drawPanorama(background.base);
+  // near a solar system, fade its own colours in on top (planets.js)
+  for (const sys of solarSystems) {
+    const near = systemNearness(sys);
+    if (near <= 0) continue;
+    sctx.globalAlpha = near;
+    drawPanorama(background[sys.id]);
+    sctx.globalAlpha = 1;
   }
   drawStars(time, dt);
   drawShootingStars(time, dt, cam - prevCam);
 
   const mx = mouse.x, my = mouse.y;
+  const spots = shortcutSpots();
 
-  // Small purple planet (→ About me)
-  const sx = margin + w * 0.14 - cam * PARALLAX.smallPlanet - mx * 5;
-  const sy = margin + h * 0.8 - my * 5;
+  // Small blue planet (→ About me)
+  const sx = margin + w * spots.about[0] - cam * PARALLAX.smallPlanet - mx * 5;
+  const sy = margin + h * spots.about[1] - my * 5;
   placeOrHide(aboutLink, smallPlanet, sx, sy, smallPlanet.radius + 3, smallPlanet.radius + 5);
   if (hovered === aboutLink) drawOutline(smallPlanet, sx, sy);
   drawSprite(smallPlanet, sx, sy);
 
   // Ringed planet + orbiting moon (passes behind, then in front)
-  const px = margin + w * 0.78 - cam * PARALLAX.planets - mx * 8;
-  const py = margin + h * 0.32 - my * 8;
+  const px = margin + w * spots.ringed[0] - cam * PARALLAX.planets - mx * 8;
+  const py = margin + h * spots.ringed[1] - my * 8;
   const angle = time * 0.0004;
   const u = Math.cos(angle) * R * 2.6;
   const v = Math.sin(angle) * R * 0.75;
@@ -466,12 +587,13 @@ function frame(time) {
   drawSprite(ringedPlanet, px, py);
   if (v >= 0) drawSprite(moon, moonX, moonY);
 
-  // The 8 project planets (planets.js)
+  // Each system's sun, then its project planets (planets.js)
+  drawSuns(mx, my);
   drawProjectPlanets(mx, my);
 
-  // Giant purple planet, waiting next to the contact section (→ Contact)
-  const gx = margin + w * 0.8 + (contactCam - cam) * PARALLAX.planets - mx * 8;
-  const gy = margin + h * 0.55 - my * 8;
+  // Giant blue planet, waiting next to the contact section (→ Contact)
+  const gx = margin + w * spots.giant[0] + (contactCam - cam) * PARALLAX.planets - mx * 8;
+  const gy = margin + h * spots.giant[1] - my * 8;
   placeOrHide(contactLink, giantPlanet, gx, gy, giantPlanet.radius * 1.3, giantPlanet.radius + 8);
   if (hovered === contactLink) drawOutline(giantPlanet, gx, gy);
   drawSprite(giantPlanet, gx, gy);
@@ -501,8 +623,21 @@ function frame(time) {
 //  buttons we check if the mouse is over a planet.
 // =====================================================
 
-// The orange name boxes that pop up above a hovered planet (false = hide them)
+// The name labels above the planets (false = hide them)
 const SHOW_PLANET_LABELS = true;
+
+// The screen area of the name + links column while it stays on screen (big screens).
+// Planet labels hide when they'd overlap it. null on phones, where the column scrolls away.
+let keepOut = null;
+const heroColumn = document.querySelector('.hero-links');
+function measureKeepOut() {
+  if (!heroColumn || getComputedStyle(heroColumn).position !== 'fixed') { keepOut = null; return; }
+  const r = heroColumn.getBoundingClientRect();
+  keepOut = { left: r.left - 8, right: r.right + 8, top: r.top - 8, bottom: r.bottom + 8 };
+}
+// re-measure whenever the column changes size (fonts loading, the GitHub count appearing, resizing)
+if (heroColumn) new ResizeObserver(measureKeepOut).observe(heroColumn);
+window.addEventListener('resize', measureKeepOut);
 
 const clickables = [];
 const pointer = { x: -1, y: -1 };
@@ -571,7 +706,7 @@ function updateClickables() {
   const under = pointer.x >= 0 ? document.elementFromPoint(pointer.x, pointer.y) : null;
   const pointed = under && isBackground(under) ? clickableAt(pointer.x, pointer.y) : null;
   hovered = pointed || listHover;
-  document.body.classList.toggle('pointing', !!pointed); // square pointer cursor (styles.css)
+  document.body.classList.toggle('pointing', !!pointed); // hand cursor (styles.css)
 
   // Pointing the mouse at a new planet in space brakes the ship, so it (and its scan)
   // stays put long enough to read. Only when the lock starts, so scrolling on still works.
@@ -582,7 +717,18 @@ function updateClickables() {
     c.el.hidden = !SHOW_PLANET_LABELS || c.x === undefined;
     if (c.el.hidden) continue;
     const pos = sceneToScreen(c.x, c.y - c.labelOffset);
-    c.el.style.transform = `translate(${Math.round(pos.x)}px, ${Math.round(pos.y)}px) translate(-50%, -100%)`;
+    // Only label planets whose centre is on screen (no half labels peeking in at the edges),
+    // and slide the label inwards near the edge so it's never cut off
+    c.labelW ||= c.el.offsetWidth;                // measured once; reset on resize
+    c.labelH ||= c.el.offsetHeight;
+    const half = c.labelW / 2 + 6;
+    const x = clamp(pos.x, half, Math.max(half, window.innerWidth - half));
+    const offScreen = pos.x < 0 || pos.x > window.innerWidth;
+    // ...and keep labels off the name + links column, so they never sit on top of your name
+    const onColumn = keepOut && x + half > keepOut.left && x - half < keepOut.right &&
+                     pos.y > keepOut.top && pos.y - c.labelH < keepOut.bottom;
+    c.el.classList.toggle('tucked', offScreen || onColumn);
+    c.el.style.transform = `translate(${Math.round(x)}px, ${Math.round(pos.y)}px) translate(-50%, -100%)`;
     c.el.classList.toggle('hover', c === hovered);
   }
 }
@@ -625,6 +771,7 @@ let resizeTimer;
 window.addEventListener('resize', () => {
   clearTimeout(resizeTimer);
   resizeTimer = setTimeout(() => {
+    clickables.forEach(c => (c.labelW = c.labelH = 0));   // re-measure the labels
     setup();
     if (reduceMotion) requestAnimationFrame(frame);
   }, 150);
@@ -637,4 +784,7 @@ document.addEventListener('DOMContentLoaded', () => {
   requestAnimationFrame(frame);
 });
 window.addEventListener('load', layout);
-document.fonts?.ready.then(layout);
+document.fonts?.ready.then(() => {
+  clickables.forEach(c => (c.labelW = c.labelH = 0));   // the pixel font changes the labels' size
+  layout();
+});

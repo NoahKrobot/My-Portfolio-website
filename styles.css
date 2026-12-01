@@ -1,31 +1,26 @@
-/* Three fonts:
-   --font-pixel  Press Start 2P: chunky arcade font, only for short things (titles, buttons)
-   --font-body   Pixelify Sans: still pixel-styled, fine for a sentence or two
-   --font-read   IBM Plex Sans: plain and very readable, for long text (project write-ups) */
+/* Fonts:
+   --font-sans  IBM Plex Sans: names, headings and all reading text
+   --font-mono  IBM Plex Mono: small labels, tags and buttons
+   (Press Start 2P is only used inside the cockpit HUD canvas, see hud.js)
+
+   Colours: dark panels that let the space scene show around them, quiet
+   lines, and one accent (the same orange as the planets and the HUD). */
 :root {
-  --font-pixel: 'Press Start 2P', monospace;
-  --font-body: 'Pixelify Sans', system-ui, sans-serif;
-  --font-read: 'IBM Plex Sans', system-ui, sans-serif;
+  --font-sans: 'IBM Plex Sans', system-ui, sans-serif;
+  --font-mono: 'IBM Plex Mono', ui-monospace, monospace;
 
-  /* Pixel-square mouse cursors (tiny SVG images; the numbers after them are
-     the click point, here the centre of the square).
-     --cursor:          solid orange square, used everywhere
-     --cursor-pointer:  hollow square with a dot, over anything clickable */
-  --cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' shape-rendering='crispEdges'%3E%3Crect x='2' y='2' width='12' height='12' fill='%231c0d42'/%3E%3Crect x='4' y='4' width='8' height='8' fill='%23ff9a3d'/%3E%3Crect x='4' y='4' width='4' height='2' fill='%23ffd08a'/%3E%3C/svg%3E") 8 8, auto;
-  --cursor-pointer: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='20' shape-rendering='crispEdges'%3E%3Crect x='2' y='2' width='16' height='16' fill='none' stroke='%231c0d42' stroke-width='4'/%3E%3Crect x='2' y='2' width='16' height='16' fill='none' stroke='%23ff9a3d' stroke-width='2'/%3E%3Crect x='7' y='7' width='6' height='6' fill='%231c0d42'/%3E%3Crect x='8' y='8' width='4' height='4' fill='%23fff4e0'/%3E%3C/svg%3E") 10 10, pointer;
-}
+  --space: #04060d;                       /* the scene's background */
+  --panel: #0e1422;                       /* pop-ups and the journal */
+  --panel-glass: rgba(14, 20, 34, 0.72);  /* buttons floating over space */
+  --line: rgba(255, 255, 255, 0.09);
+  --line-strong: rgba(255, 255, 255, 0.18);
+  --text: #eef1f6;
+  --text-soft: #c6ccd8;                   /* body copy */
+  --text-muted: #8f98aa;                  /* captions, labels */
+  --accent: #ff9a3d;
+  --accent-soft: rgba(255, 154, 61, 0.14);
 
-html {
-  cursor: var(--cursor);
-}
-
-/* Anything clickable gets the hollow square.
-   body.pointing is set by script.js while the mouse is over a clickable planet. */
-a,
-button,
-body.pointing,
-.pixel-dialog::backdrop {
-  cursor: var(--cursor-pointer);
+  --radius: 8px;
 }
 
 * {
@@ -39,12 +34,28 @@ html {
 }
 
 body {
-  background: #0b0420;          /* shown for a split second before the canvas draws */
-  color: #fff4e0;
-  font-family: var(--font-body);
-  font-size: 18px;
+  background: var(--space);       /* shown for a split second before the canvas draws */
+  color: var(--text);
+  font-family: var(--font-sans);
+  font-size: 16px;
   line-height: 1.6;
   overflow-x: hidden;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* body.pointing is set by script.js while the mouse is over a clickable planet */
+body.pointing {
+  cursor: pointer;
+}
+
+::selection {
+  color: var(--space);
+  background: var(--accent);
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
 
 /* ---------- Space background ---------- */
@@ -65,9 +76,9 @@ body {
   pointer-events: none;
   background: linear-gradient(
     to right,
-    rgba(11, 4, 32, 0.8) 0%,
-    rgba(11, 4, 32, 0.55) 35%,
-    rgba(11, 4, 32, 0) 60%
+    rgba(4, 6, 13, 0.8) 0%,
+    rgba(4, 6, 13, 0.55) 35%,
+    rgba(4, 6, 13, 0) 60%
   );
 }
 
@@ -79,7 +90,7 @@ body {
   inset: 0;
   background:
     repeating-linear-gradient(to bottom, transparent 0 2px, rgba(0, 0, 0, 0.12) 2px 4px),
-    radial-gradient(ellipse at center, transparent 55%, rgba(5, 2, 16, 0.45) 100%);
+    radial-gradient(ellipse at center, transparent 55%, rgba(2, 4, 10, 0.45) 100%);
 }
 
 /* The spaceship HUD (hud.js): above the background, below the page */
@@ -91,13 +102,6 @@ body {
   pointer-events: none;
 }
 
-/* On narrow screens the text covers everything, so dim it all evenly */
-@media (max-width: 800px) {
-  .space-shade {
-    background: rgba(11, 4, 32, 0.55);
-  }
-}
-
 #space-labels {
   position: fixed;
   inset: 0;
@@ -105,23 +109,34 @@ body {
   pointer-events: none;
 }
 
-/* Label above a clickable planet: only shows on hover, to keep things calm */
+/* Name label above each clickable planet. Always there but quiet, so you
+   (and phone users, who can't hover) know what every planet is;
+   it lights up orange when you point at the planet. */
 .planet-label {
   position: absolute;
   top: 0;
   left: 0;
-  padding: 6px 8px;
-  font-family: var(--font-pixel);
-  font-size: 10px;
+  padding: 3px 8px;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  line-height: 1.5;
   white-space: nowrap;
-  color: #1c0d42;
-  background: #ff9a3d;
-  box-shadow: 0 -2px 0 #fff4e0, 0 2px 0 #fff4e0, -2px 0 0 #fff4e0, 2px 0 0 #fff4e0;
-  opacity: 0;
+  color: var(--text);
+  background: rgba(4, 6, 13, 0.72);
+  border: 1px solid var(--line-strong);
+  border-radius: 4px;
+}
+
+/* off-screen planet, or the label would cover your name (see updateClickables in script.js) */
+.planet-label.tucked:not(.hover) {
+  visibility: hidden;
 }
 
 .planet-label.hover {
-  opacity: 1;
+  z-index: 1;                   /* on top of any label it overlaps */
+  color: var(--space);
+  background: var(--accent);
+  border-color: var(--accent);
 }
 
 /* ---------- Hero section ---------- */
@@ -133,6 +148,7 @@ body {
   gap: 24px;
   padding: 0 8vw;
   max-width: 900px;
+  position: relative;           /* for the scroll hint */
   pointer-events: none;         /* empty hero space lets clicks reach the planets... */
 }
 
@@ -142,35 +158,39 @@ body {
 
 .hero-links {
   position: fixed;              /* always on screen, even while you fly */
-  top: 50%;
+  top: calc(50% + 20px);        /* a little low, to stay clear of the menu button */
   left: 8vw;
   z-index: 1;
+  width: min(460px, 40vw);
   display: flex;
-  flex-direction: column;       /* icons stacked one above the other */
-  align-items: flex-start;
-  gap: 24px;
+  flex-direction: column;
+  gap: 20px;
   transform: translateY(-50%);
 }
 
-/* GitHub button + live contributions count beside it */
-.gh-row {
+/* one or two sentences under your name */
+.pitch {
+  max-width: 40ch;
+  font-size: 17px;
+  line-height: 1.6;
+  color: var(--text-soft);
+  text-shadow: 0 1px 10px rgba(2, 4, 10, 0.9);
+}
+
+/* View projects · Download CV · GitHub · LinkedIn */
+.hero-actions {
   display: flex;
-  align-items: center;
-  gap: 20px;
+  flex-wrap: wrap;
+  gap: 10px;
 }
 
-.gh-row > .pixel-btn {
-  align-self: auto;             /* let the row centre it next to the count */
-}
-
+/* live GitHub contributions count (github.js) */
 .gh-stat {
-  margin: 16px 0 0;             /* matches the button's top margin so they line up */
   display: flex;
-  align-items: center;
-  gap: 12px;
-  font-family: var(--font-pixel);
-  color: #fff4e0;
-  text-shadow: 2px 2px 0 #0b0420;
+  align-items: baseline;
+  gap: 8px;
+  margin-top: -6px;             /* sits close under the buttons it belongs to */
+  text-shadow: 0 1px 8px rgba(2, 4, 10, 0.9);
 }
 
 .gh-stat[hidden] {
@@ -178,69 +198,215 @@ body {
 }
 
 .gh-count {
-  font-size: 20px;
-  color: #ff9a3d;
+  font-size: 15px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;   /* digits don't jump around while it counts up */
+  color: var(--text);
 }
 
 .gh-caption {
-  font-size: 8px;
-  line-height: 1.6;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--text-muted);
 }
 
-/* Square buttons that show a pixel icon instead of text */
+/* ---------- Featured work (filled in by planets.js) ---------- */
+.featured {
+  padding-top: 18px;
+  border-top: 1px solid var(--line);
+}
+
+.featured-title {
+  margin-bottom: 6px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.featured-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0 -10px;              /* rows line up with the text above; the hover box sticks out */
+  list-style: none;
+}
+
+.featured-item {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  padding: 8px 10px;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  background: none;
+  border: 1px solid transparent;
+  border-radius: var(--radius);
+  cursor: pointer;
+  transition: background-color 0.15s, border-color 0.15s;
+}
+
+.featured-item:hover {
+  background: var(--panel-glass);
+  border-color: var(--line-strong);
+}
+
+.featured-planet {
+  flex-shrink: 0;
+  width: 40px;
+  height: 40px;
+}
+
+.featured-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.featured-name {
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.35;
+  color: var(--text);
+  transition: color 0.15s;
+}
+
+.featured-item:hover .featured-name {
+  color: var(--accent);
+}
+
+.featured-summary {
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--text-muted);
+}
+
+/* Square buttons that show an icon instead of text */
 .icon-btn {
   display: flex;
   padding: 10px;
 }
 
-.pixel-icon {
+.icon {
   display: block;
-  width: 32px;                  /* 16 pixel grid x 2: stays perfectly sharp */
-  height: 32px;
+  width: 20px;
+  height: 20px;
+}
+
+/* Name + role at the top of the link column */
+.nameplate {
+  margin-bottom: -4px;
+}
+
+.name {
+  font-size: clamp(30px, 3.2vw, 46px);
+  font-weight: 600;
+  line-height: 1.1;
+  letter-spacing: -0.015em;
+  color: var(--text);
+  text-shadow: 0 2px 18px rgba(2, 4, 10, 0.8);   /* keeps it readable over bright stars */
 }
 
 .role {
-  font-family: var(--font-pixel);
-  font-size: clamp(12px, 2vw, 18px);
-  text-shadow: 2px 2px 0 #0b0420;
+  margin-top: 10px;
+  font-family: var(--font-mono);
+  font-size: clamp(12px, 0.95vw, 14px);
+  font-weight: 500;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--accent);
+  text-shadow: 0 1px 8px rgba(2, 4, 10, 0.9);
 }
 
-.cursor {
-  color: #ff9a3d;
-  animation: blink 1s steps(1) infinite;
-}
-
-@keyframes blink {
-  50% { opacity: 0; }
-}
-
-/* ---------- Pixel button ---------- */
-.pixel-btn {
-  align-self: flex-start;
-  margin-top: 16px;
-  padding: 16px 20px;
-  font-family: var(--font-pixel);
+/* "Scroll to fly ↓" at the bottom of the first screen, above the dashboard */
+.scroll-hint {
+  position: absolute;
+  left: 50vw;                   /* centre of the screen (the hero column is narrower) */
+  bottom: 112px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--font-mono);
   font-size: 12px;
-  color: #1c0d42;
-  background: #ff9a3d;
-  border: none;
-  cursor: var(--cursor-pointer);
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  text-align: center;
+  white-space: nowrap;
+  color: var(--text-muted);
+  text-shadow: 0 1px 8px rgba(2, 4, 10, 0.9);
+  transform: translateX(-50%);
+  pointer-events: none !important;   /* never blocks a click on a planet */
+}
+
+.hint-arrow {
+  font-size: 16px;
+  color: var(--accent);
+  animation: bob 1.6s ease-in-out infinite;
+}
+
+@keyframes bob {
+  50% { transform: translateY(5px); }
+}
+
+/* touch screens get the swipe + tap version of the hint */
+.hint-touch { display: none; }
+
+@media (hover: none) and (pointer: coarse) {
+  .hint-mouse { display: none; }
+  .hint-touch { display: inline; }
+}
+
+/* ---------- Buttons ---------- */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 10px 18px;
+  font-family: var(--font-mono);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.2;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
   text-decoration: none;
-  /* 4 flat shadows = a pixel border with notched corners, plus an inner shade */
-  box-shadow:
-    0 -4px 0 #fff4e0,
-    0 4px 0 #fff4e0,
-    -4px 0 0 #fff4e0,
-    4px 0 0 #fff4e0,
-    inset -4px -4px 0 #e0622b;
+  color: var(--text);
+  background: var(--panel-glass);
+  border: 1px solid var(--line-strong);
+  border-radius: 6px;
+  backdrop-filter: blur(6px);
+  cursor: pointer;
+  transition: border-color 0.15s, color 0.15s, background-color 0.15s;
 }
 
-.pixel-btn:hover {
-  background: #ffd08a;
+.btn:hover {
+  color: #fff;
+  border-color: var(--accent);
+  background: rgba(26, 38, 60, 0.85);
 }
 
-.pixel-btn:active {
-  transform: translateY(4px);
+.btn:active {
+  transform: translateY(1px);
+}
+
+/* the main action: solid orange */
+.btn-primary {
+  color: var(--space);
+  background: var(--accent);
+  border-color: var(--accent);
+}
+
+.btn-primary:hover {
+  color: var(--space);
+  background: #ffb36b;
+  border-color: #ffb36b;
 }
 
 /* ---------- Flight path ----------
@@ -266,13 +432,12 @@ body {
   left: 50%;
   bottom: 24px;
   z-index: 1;
-  margin: 0;
   white-space: nowrap;
   transform: translateX(-50%);
 }
 
 .journal-btn:active {
-  transform: translate(-50%, 4px);
+  transform: translate(-50%, 1px);
 }
 
 /* ---------- Menu button (☰) ----------
@@ -281,274 +446,302 @@ body {
    the top (see drawInnerFrame in hud.js), so this button follows it on any screen size. */
 .menu-btn {
   position: fixed;
-  top: 92px;                                  /* top edge (incl. its 4px white border) level with the frame's top line at 88px */
-  left: max(14px, calc(max(90px, 12vw) - 86px));  /* just outside the frame's left edge */
+  top: 88px;                                  /* level with the frame's top line */
+  left: max(14px, calc(max(90px, 12vw) - 72px));  /* just outside the frame's left edge */
   z-index: 1;
-  margin: 0;
 }
 
-/* ---------- Space journal (notebook pop-up) ---------- */
-.journal {
-  width: min(760px, calc(100vw - 24px));
-  max-width: none;              /* override the browser's default pop-up width limit */
-  height: min(640px, 86vh);
+/* ---------- Shared pop-up look (journal + project pop-up) ---------- */
+.journal,
+.project-panel {
   margin: auto;
   padding: 0;
-  overflow: visible;
-  font-family: var(--font-body);
-  font-size: 18px;
-  color: #fff4e0;
-  background: transparent;      /* only the tabs and the notebook are visible */
-  border: none;
+  color: var(--text);
+  background: var(--panel);
+  border: 1px solid var(--line-strong);
+  border-radius: 12px;
+  box-shadow: 0 24px 80px rgba(0, 0, 0, 0.55);
 }
 
-.journal[open] {
+.journal[open],
+.project-panel[open] {
   display: flex;
   flex-direction: column;
-  animation: pop 0.2s steps(3);
+  animation: pop 0.18s ease-out;
 }
 
+@keyframes pop {
+  from { opacity: 0; transform: translateY(8px) scale(0.98); }
+}
+
+.journal::backdrop,
+.project-panel::backdrop {
+  background: rgba(3, 6, 14, 0.72);
+  backdrop-filter: blur(3px);
+}
+
+/* clicking outside either pop-up closes it */
+.project-panel::backdrop,
 .journal::backdrop {
-  background: rgba(11, 4, 32, 0.75);
+  cursor: pointer;
 }
 
-/* Bookmark tabs: the very top of the journal, sitting on the notebook's edge */
+/* ✕ buttons in the top-right corner of the pop-ups */
+.journal-close,
+.dialog-x {
+  display: flex;
+  padding: 8px;
+  color: var(--text-muted);
+  background: none;
+  border: none;
+  border-radius: 6px;
+  cursor: pointer;
+  transition: color 0.15s, background-color 0.15s;
+}
+
+.journal-close:hover,
+.dialog-x:hover {
+  color: var(--text);
+  background: rgba(255, 255, 255, 0.07);
+}
+
+/* ---------- Space journal ---------- */
+.journal {
+  position: fixed;              /* (a modal dialog already is; this makes the ✕ position against it) */
+  width: min(760px, calc(100vw - 24px));
+  max-width: none;              /* override the browser's default pop-up width limit */
+  height: min(680px, 86vh);
+  overflow: hidden;
+  font-size: 16px;
+}
+
+/* Tabs along the top of the panel; the open one is underlined in orange */
 .journal-tabs {
   display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  padding: 0 16px;
-  margin-bottom: 4px;           /* room for the notebook's 4px top border, so tabs touch it */
+  gap: 4px;
+  padding: 0 60px 0 20px;       /* right side: room for the ✕ */
+  border-bottom: 1px solid var(--line);
+  flex-shrink: 0;
 }
 
 .journal-tabs [role="tab"] {
-  padding: 10px 12px;
-  font-family: var(--font-pixel);
-  font-size: 10px;
-  color: #c8b6ff;
-  background: #2a1550;
+  padding: 16px 12px 14px;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+  background: none;
   border: none;
-  /* pixel border on top and sides only: the bottom is attached to the notebook */
-  box-shadow: 0 -2px 0 #5a2491, -2px 0 0 #5a2491, 2px 0 0 #5a2491;
-  cursor: var(--cursor-pointer);
+  border-bottom: 2px solid transparent;
+  margin-bottom: -1px;          /* the underline sits on the bar's bottom line */
+  cursor: pointer;
+  transition: color 0.15s, border-color 0.15s;
 }
 
 .journal-tabs [role="tab"]:hover {
-  color: #fff4e0;
+  color: var(--text);
 }
 
-/* the open tab is the same orange as the notebook's border, so they join up */
 .journal-tabs [aria-selected="true"] {
-  color: #1c0d42;
-  background: #ff9a3d;
-  box-shadow: 0 -2px 0 #ff9a3d, -2px 0 0 #ff9a3d, 2px 0 0 #ff9a3d;
+  color: var(--text);
+  border-bottom-color: var(--accent);
 }
 
-/* The notebook itself */
+.journal-close {
+  position: absolute;
+  top: 8px;
+  right: 10px;
+  z-index: 2;
+}
+
+/* The scrolling page area under the tabs */
 .journal-book {
   position: relative;
   flex: 1;
   min-height: 0;                /* lets the paper scroll inside it */
   display: flex;
   flex-direction: column;
-  background: #1c0d42;
-  box-shadow:
-    0 -4px 0 #ff9a3d,
-    0 4px 0 #ff9a3d,
-    -4px 0 0 #ff9a3d,
-    4px 0 0 #ff9a3d;
 }
 
-/* ✕ in the notebook's top-right corner */
-.journal-close {
-  position: absolute;
-  top: 8px;
-  right: 18px;                  /* clear of the paper's scrollbar */
-  z-index: 2;                   /* above a turning page too */
-  display: flex;
-  padding: 8px;
-  color: #fff4e0;
-  background: rgba(28, 13, 66, 0.9);
-  border: none;
-  cursor: var(--cursor-pointer);
-}
-
-.journal-close:hover,
-.journal-close:focus-visible {
-  color: #ff9a3d;
-}
-
-/* The page: ruled notebook paper with a red margin line and binding holes.
-   Text uses a 32px line height so it sits on the ruled lines. */
 .journal-paper {
   flex: 1;
   overflow-y: auto;
-  scrollbar-color: #ff9a3d #2a1550;   /* orange scrollbar instead of the default white one */
-  padding: 32px 32px 32px 76px;
-  line-height: 32px;
-  background-color: #1c0d42;
-  background-image:
-    radial-gradient(circle, #0b0420 0 5px, transparent 6px),                    /* binding holes */
-    linear-gradient(#a3332f, #a3332f),                                           /* margin line */
-    repeating-linear-gradient(to bottom, transparent 0 30px, #2e1858 30px 32px); /* ruled lines */
-  background-size: 48px 48px, 2px 100%, 100% 32px;
-  background-position: 0 0, 56px 0, 0 0;
-  background-repeat: repeat-y, no-repeat, repeat;
-  background-attachment: local, local, local;   /* lines scroll along with the text */
+  scrollbar-color: rgba(255, 255, 255, 0.22) transparent;
+  padding: 32px 40px 40px;
+  line-height: 1.65;
+  background: var(--panel);
 }
 
-/* A page being turned: a copy of a page laid over the paper, rotating around
-   the binding on the left. Slightly stepped, for a pixel-art feel. */
+/* Switching tabs: a copy of the old (or new) page is laid on top and
+   cross-fades (journal.js builds it; class names kept from the page-turn version) */
 .journal-paper.page-flip {
   position: absolute;
   inset: 0;
   z-index: 1;
   overflow: hidden;
   pointer-events: none;
-  transform-origin: left center;
-  animation-duration: 0.45s;
-  animation-timing-function: steps(9);
+  animation-duration: 0.18s;
+  animation-timing-function: ease-out;
   animation-fill-mode: both;
 }
 
 .page-flip.turn-away {
-  animation-name: page-turn-away;
+  animation-name: page-fade-out;
 }
 
 .page-flip.turn-in {
-  animation-name: page-turn-in;
+  animation-name: page-fade-in;
 }
 
-@keyframes page-turn-away {
-  from { transform: perspective(1400px) rotateY(0deg); filter: brightness(1); }
-  to   { transform: perspective(1400px) rotateY(95deg); filter: brightness(0.4); }
+@keyframes page-fade-out {
+  to { opacity: 0; }
 }
 
-@keyframes page-turn-in {
-  from { transform: perspective(1400px) rotateY(95deg); filter: brightness(0.4); }
-  to   { transform: perspective(1400px) rotateY(0deg); filter: brightness(1); }
+@keyframes page-fade-in {
+  from { opacity: 0; }
 }
 
 .journal-page h3 {
-  margin-bottom: 32px;
-  font-family: var(--font-pixel);
-  font-size: 14px;
-  line-height: 32px;
-  color: #ff9a3d;
+  margin-bottom: 16px;
+  font-size: 24px;
+  font-weight: 600;
+  line-height: 1.3;
+  letter-spacing: -0.01em;
+  color: var(--text);
 }
 
 .journal-page p {
-  margin-bottom: 32px;
-  color: #e8e0f5;
+  margin-bottom: 16px;
+  color: var(--text-soft);
 }
 
 .journal-page b {
-  font-weight: 500;
-  color: #ffd08a;
-}
-
-.journal-list {
-  list-style: none;
-}
-
-.journal-list li {
-  margin-bottom: 16px;
-  color: #e8e0f5;
-}
-
-.journal-list li::before {
-  content: '▸ ';
-  color: #ff9a3d;
-}
-
-.journal-system + .journal-system {
-  margin-top: 32px;
-}
-
-@media (max-width: 600px) {
-  /* keep all tabs in one row, so they all stay attached to the notebook */
-  .journal-tabs {
-    flex-wrap: nowrap;
-    gap: 4px;
-    padding: 2px 4px 0;           /* 2px at the top so the tabs' top border isn't cut off */
-    overflow-x: auto;              /* very narrow screens: swipe the tabs sideways */
-    scrollbar-width: none;
-  }
-
-  .journal-tabs [role="tab"] {
-    flex-shrink: 0;
-    padding: 8px 6px;
-    font-size: 8px;
-  }
-
-  .journal-paper {
-    padding: 24px 20px 24px 60px;
-    background-position: -8px 0, 44px 0, 0 0;
-  }
+  font-weight: 600;
+  color: var(--text);
 }
 
 .journal-page .hint {
-  color: #c8b6ff;
+  color: var(--text-muted);
 }
 
+/* small orange squares as bullets */
+.journal-list,
+.feature-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  list-style: none;
+}
+
+.journal-list li,
+.feature-list li {
+  position: relative;
+  padding-left: 20px;
+  line-height: 1.65;
+  color: var(--text-soft);
+}
+
+.journal-list li::before,
+.feature-list li::before {
+  content: '';
+  position: absolute;
+  left: 2px;
+  top: 0.68em;
+  width: 6px;
+  height: 6px;
+  background: var(--accent);
+  border-radius: 1px;
+}
+
+.journal-system {
+  margin-top: 32px;
+}
+
+/* "● WORK ─────────" */
 .system-title {
   display: flex;
   align-items: center;
-  gap: 20px;
-  line-height: 32px;
-  font-family: var(--font-pixel);
-  font-size: 13px;
-  color: #ffd08a;
+  gap: 12px;
+  margin-bottom: 4px;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--text-muted);
 }
 
-/* a little pixel "sun" in front of each system name */
+/* a dot in front of each system name, in the colour of its sun out in space */
 .system-title::before {
   content: '';
   flex-shrink: 0;
-  width: 8px;
-  height: 8px;
-  margin: 8px;
-  background: #fff4d0;
-  box-shadow: 0 0 0 4px #ff9a3d, 0 0 0 8px #a3332f;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--sun-mid, var(--accent));
+  box-shadow: 0 0 10px var(--sun-mid, var(--accent));
 }
+
+.system-title::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: var(--line);
+}
+
+/* each system's sun matches its sun out in space (SYSTEM_THEMES in script.js) */
+.journal-system[data-system="work"]    { --sun-mid: #ff9a3d; }
+.journal-system[data-system="college"] { --sun-mid: #9cc4ec; }
+.journal-system[data-system="ai"]      { --sun-mid: #3fb8d0; }
 
 /* One project in the journal */
 .project {
   display: flex;
   flex-direction: column;
-  margin-top: 16px;
-  padding-left: 16px;
-  border-left: 4px solid transparent;
+  gap: 6px;
+  margin: 0 -16px;
+  padding: 14px 16px;
+  border: 1px solid transparent;
+  border-radius: var(--radius);
+  transition: background-color 0.15s, border-color 0.15s;
 }
 
 /* hovering a project highlights it here, and its planet out in space */
 .project:hover,
 .project:focus-within {
-  border-left-color: #ff9a3d;
-  background: rgba(59, 23, 103, 0.35);
+  background: rgba(255, 255, 255, 0.035);
+  border-color: var(--line-strong);
+}
+
+.journal-page .project p {
+  margin: 0;
+}
+
+.project h5,
+.dialog-intro h5 {
+  font-weight: 600;
+  letter-spacing: -0.005em;
+  color: var(--text);
+  overflow-wrap: anywhere;      /* long names like Game_Success_Index.pdf can wrap */
 }
 
 .project h5 {
-  font-size: 22px;
-  font-weight: 500;              /* 600+ makes the "C" look like an "O" in this font */
-  line-height: 32px;
-  color: #ffd08a;
-  overflow-wrap: anywhere;      /* long names like Game_Success_Index.pdf can wrap */
+  font-size: 19px;
+  line-height: 1.35;
 }
 
 /* the product's own name, under the title (e.g. ORDO, YURKATA) */
 .project .project-name,
 .dialog-intro .project-name {
   margin: 0;
-  font-family: var(--font-pixel);
-  font-size: 9px;
-  line-height: 24px;
-  letter-spacing: 0.04em;
-  color: #c8b6ff;
-}
-
-.project .project-name {
-  line-height: 32px;            /* sits on the notebook's ruled lines */
+  font-family: var(--font-mono);
+  font-size: 12px;
+  line-height: 1.4;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-muted);
 }
 
 /* the project name is a button that opens the planet pop-up */
@@ -559,74 +752,56 @@ body {
   text-align: left;
   background: none;
   border: none;
-  cursor: var(--cursor-pointer);
+  cursor: pointer;
 }
 
-.project-title:hover,
-.project-title:focus-visible {
-  color: #ff9a3d;
+.project-title:hover {
+  color: var(--accent);
 }
 
 .tags {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: 6px;
   list-style: none;
 }
 
 .tags li {
-  padding: 2px 8px;
-  font-size: 14px;
+  padding: 1px 9px;
+  font-family: var(--font-mono);
+  font-size: 11px;
   font-weight: 500;
-  letter-spacing: 0.05em;
-  color: #c8b6ff;
-  background: #3b1767;
+  line-height: 1.7;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-soft);
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
 }
 
 .project-link {
   align-self: flex-start;
-  font-family: var(--font-pixel);
-  font-size: 10px;
-  color: #ff9a3d;
+  margin-top: 2px;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
   text-decoration: none;
+  color: var(--accent);
 }
 
-.project-link:hover,
-.project-link:focus {
-  color: #ffd08a;
+.project-link:hover {
+  text-decoration: underline;
+  text-underline-offset: 4px;
 }
 
 /* ---------- Project pop-up ---------- */
-.pixel-dialog {
+.project-panel {
   width: min(900px, 94vw);
   max-height: 90vh;
-  margin: auto;
-  padding: 0;
   overflow: hidden;             /* the inside scrolls instead (see .dialog-inner) */
-  font-family: var(--font-body);
-  font-size: 18px;
-  color: #fff4e0;
-  background: #1c0d42;
-  border: none;
-  box-shadow:
-    0 -4px 0 #ff9a3d,
-    0 4px 0 #ff9a3d,
-    -4px 0 0 #ff9a3d,
-    4px 0 0 #ff9a3d;
-}
-
-.pixel-dialog[open] {
-  display: flex;                /* close X on top, scrolling content below it */
-  flex-direction: column;
-  animation: pop 0.2s steps(3);
-}
-
-@keyframes pop {
-  from { transform: scale(0.85); }
-}
-
-.pixel-dialog::backdrop {
-  background: rgba(11, 4, 32, 0.75);
+  font-size: 16px;
 }
 
 .dialog-inner {
@@ -635,27 +810,16 @@ body {
   gap: 16px;
   flex: 1;
   min-height: 0;                /* lets it shrink and scroll inside the dialog */
-  padding: 0 32px 28px;
+  padding: 0 40px 32px;
   overflow-y: auto;
-  scrollbar-color: #ff9a3d #2a1550;   /* orange scrollbar, like the journal */
+  scrollbar-color: rgba(255, 255, 255, 0.22) transparent;
 }
 
 /* close X in its own strip above the scrolling content, so it never covers anything */
 .dialog-x {
   align-self: flex-end;
   flex-shrink: 0;
-  margin: 8px 14px 0 0;
-  display: flex;
-  padding: 8px;
-  color: #fff4e0;
-  background: rgba(28, 13, 66, 0.9);
-  border: none;
-  cursor: var(--cursor-pointer);
-}
-
-.dialog-x:hover,
-.dialog-x:focus-visible {
-  color: #ff9a3d;
+  margin: 10px 10px 0 0;
 }
 
 /* planet on the left, title + short description on the right */
@@ -663,11 +827,12 @@ body {
   display: flex;
   align-items: center;
   gap: 24px;
+  padding-bottom: 8px;
 }
 
 .dialog-planet {
   flex-shrink: 0;
-  width: 128px;                 /* 64 art pixels x 2 */
+  width: 112px;
   aspect-ratio: 1;
   image-rendering: pixelated;
 }
@@ -679,27 +844,22 @@ body {
 }
 
 .dialog-intro h5 {
-  font-size: 26px;
-  font-weight: 500;              /* 600+ makes the "C" look like an "O" in this font */
-  line-height: 1.3;
-  color: #ffd08a;
-  overflow-wrap: anywhere;
+  font-size: 28px;
+  line-height: 1.2;
 }
 
 .dialog-intro p {
-  font-family: var(--font-read);
-  font-size: 17px;
-  color: #e8e0f5;
-  line-height: 1.55;
+  font-size: 16px;
+  line-height: 1.6;
+  color: var(--text-soft);
 }
 
-/* the full write-up, in the easy-to-read font */
+/* the full write-up */
 .dialog-body {
   display: flex;
   flex-direction: column;
   gap: 14px;
-  font-family: var(--font-read);
-  font-size: 17px;
+  font-size: 16px;
 }
 
 .dialog-body[hidden] {
@@ -707,77 +867,56 @@ body {
 }
 
 .dialog-body p {
-  color: #e8e0f5;
-  line-height: 1.65;
+  color: var(--text-soft);
+  line-height: 1.7;
 }
 
 .dialog-body b {
   font-weight: 600;
-  color: #ffd08a;
+  color: var(--text);
 }
 
-/* section headings: > SUMMARY, > KEY FEATURES ... */
+/* section headings: SUMMARY, KEY FEATURES ... each with a thin line above */
 .dialog-body h6 {
-  margin-top: 24px;
-  font-family: var(--font-pixel);
-  font-size: 15px;
-  font-weight: normal;
-  line-height: 1.6;
+  margin-top: 16px;
+  padding-top: 24px;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.4;
+  letter-spacing: 0.14em;
   text-transform: uppercase;
-  color: #ff9a3d;
-}
-
-.dialog-body h6::before {
-  content: '> ';
-}
-
-.feature-list {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  list-style: none;
-}
-
-.feature-list li {
-  position: relative;
-  padding-left: 22px;
-  line-height: 1.65;
-  color: #e8e0f5;
-}
-
-.feature-list li::before {
-  content: '▸';
-  position: absolute;
-  left: 0;
-  color: #ff9a3d;
+  color: var(--accent);
+  border-top: 1px solid var(--line);
 }
 
 /* "Backend   C#, .NET 8 ..." two-column list */
 .stack {
   display: grid;
   grid-template-columns: max-content 1fr;
-  gap: 6px 24px;
+  gap: 8px 28px;
   line-height: 1.6;
 }
 
 .stack dt {
-  font-weight: 600;
-  color: #c8b6ff;
+  font-weight: 500;
+  color: var(--text);
 }
 
 .stack dd {
-  color: #e8e0f5;
+  color: var(--text-soft);
 }
 
 .dialog-body .labels {
-  font-size: 15px;
-  line-height: 1.8;
-  color: #c8b6ff;
+  font-family: var(--font-mono);
+  font-size: 13px;
+  line-height: 1.9;
+  color: var(--text-muted);
 }
 
 .dialog-close {
   align-self: flex-end;
-  font-size: 10px;
+  margin-top: 8px;
 }
 
 /* ---------- Slideshow (see slideshow.js) ---------- */
@@ -785,9 +924,10 @@ body {
   aspect-ratio: var(--stage-ratio, 16 / 9);
   max-height: 62vh;
   width: 100%;
-  background: #0b0420;
-  box-shadow: inset 0 0 0 4px #3b1767;   /* pixel frame */
-  padding: 4px;
+  overflow: hidden;
+  background: var(--space);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
 }
 
 .slide {
@@ -805,7 +945,7 @@ body {
   width: 100%;
   height: 100%;
   object-fit: contain;          /* whole picture always visible, whatever its shape */
-  animation: slide-in 0.2s steps(3);
+  animation: slide-in 0.2s ease-out;
 }
 
 @keyframes slide-in {
@@ -816,32 +956,63 @@ body {
   display: flex;
   align-items: center;
   gap: 16px;
-  margin-top: 8px;
+  margin-top: 4px;
 }
 
 .dialog-body .slide-caption {
   flex: 1;
   text-align: center;
-  font-size: 16px;
-  color: #c8b6ff;
+  font-size: 14px;
+  color: var(--text-muted);
 }
 
 .slide-btn {
-  align-self: center;
   flex-shrink: 0;
-  margin: 4px;                  /* room for the button's pixel border */
-  padding: 10px 14px;
+  min-width: 40px;
+  padding: 8px 12px;
   font-size: 14px;
   line-height: 1;
 }
 
-.slide-btn:active {
-  transform: translateY(2px);
+/* ---------- Contact ---------- */
+.links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
 }
 
+/* ---------- Small screens: journal and pop-up ---------- */
 @media (max-width: 600px) {
+  /* keep all tabs in one row; very narrow screens can swipe them sideways */
+  .journal-tabs {
+    gap: 0;
+    padding: 0 48px 0 8px;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .journal-tabs [role="tab"] {
+    flex-shrink: 0;
+    padding: 14px 8px 12px;
+    font-size: 11px;
+  }
+
+  .journal-close {
+    top: 6px;
+    right: 6px;
+  }
+
+  .journal-paper {
+    padding: 24px 20px 32px;
+  }
+
+  .project {
+    margin: 0 -10px;
+    padding: 12px 10px;
+  }
+
   .dialog-inner {
-    padding: 0 18px 24px;
+    padding: 0 20px 24px;
   }
 
   .dialog-head {
@@ -851,7 +1022,11 @@ body {
   }
 
   .dialog-planet {
-    width: 96px;
+    width: 88px;
+  }
+
+  .dialog-intro h5 {
+    font-size: 24px;
   }
 
   .stack {
@@ -860,21 +1035,85 @@ body {
   }
 
   .stack dd {
-    margin-bottom: 8px;
+    margin-bottom: 10px;
   }
 }
 
-/* ---------- Contact ---------- */
-.links {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 24px;
+/* ---------- Short laptop screens: tighten the name column so it fits ---------- */
+@media (min-width: 700px) and (max-height: 820px) {
+  .hero-links {
+    gap: 14px;
+  }
+
+  .name {
+    font-size: clamp(28px, 2.6vw, 36px);
+  }
+
+  .pitch {
+    font-size: 15px;
+  }
+
+  .featured {
+    padding-top: 12px;
+  }
+
+  .featured-item {
+    padding-block: 6px;
+  }
+}
+
+/* ---------- Phones ----------
+   The link column stops being fixed: name + links become part of the first
+   screen and scroll away, so they don't sit on top of the planets while you fly.
+   (700px matches the HUD's phone layout in hud.js.) */
+@media (max-width: 699.98px) {
+  .hero {
+    justify-content: flex-start;
+    padding: 152px 16px 96px;     /* starts below the menu button; bottom: room for the journal button */
+  }
+
+  /* a dark card, so the planets behind don't fight with the text */
+  .hero-links {
+    position: relative;
+    top: auto;
+    left: auto;
+    width: auto;
+    margin: 0 -8px;
+    padding: 22px 20px 14px;
+    transform: none;
+    background: rgba(4, 6, 13, 0.9);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    backdrop-filter: blur(6px);
+  }
+
+  .name {
+    font-size: 32px;
+  }
+
+  .role {
+    font-size: 12px;
+  }
+
+  .pitch {
+    font-size: 16px;
+  }
+
+  /* the content already runs past the first screen, so no hint needed */
+  .scroll-hint {
+    display: none;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
-  .cursor { animation: none; }
-  .pixel-dialog[open],
+  .hint-arrow,
+  .project-panel[open],
   .journal[open],
   .slide img { animation: none; }
+  .btn,
+  .project,
+  .featured-item,
+  .featured-name,
+  .journal-tabs [role="tab"] { transition: none; }
 }

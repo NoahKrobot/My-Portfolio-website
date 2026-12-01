@@ -3,13 +3,13 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Your Name · Software Developer</title>
+  <title>Noah Krobot · Full-Stack Developer</title>
 
-  <!-- Fonts: Press Start 2P for titles, Pixelify Sans for short text,
-       IBM Plex Sans for long reading (the project write-ups) -->
+  <!-- Fonts: IBM Plex Sans for text and headings, IBM Plex Mono for small labels
+       and buttons. Press Start 2P is only used by the cockpit HUD (hud.js). -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;600&family=Pixelify+Sans:wght@400;500&family=Press+Start+2P&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&family=Press+Start+2P&display=swap" rel="stylesheet">
 
   <link rel="stylesheet" href="styles.css">
 </head>
@@ -21,24 +21,56 @@
   <canvas id="hud" aria-hidden="true"></canvas>
   <div id="space-labels" aria-hidden="true"><!-- planet labels are added by script.js --></div>
 
-  <!-- Opening screen: quick links, visible straight away -->
+  <!-- Opening screen: who you are + quick links, visible straight away.
+       On big screens this column stays on screen while you fly;
+       on phones it's part of the first screen and scrolls away. -->
   <main class="hero">
     <div class="hero-links">
-      <div class="gh-row">
-      <a class="pixel-btn icon-btn" href="https://github.com/NoahKrobot" target="_blank" rel="noopener" aria-label="GitHub" title="GitHub">
-        <svg class="pixel-icon" viewBox="0 0 16 16" width="32" height="32" shape-rendering="crispEdges" aria-hidden="true"><path fill="currentColor" d="M5 0h6v1h-6zM3 1h10v1h-10zM2 2h12v1h-12zM1 3h3v1h-3zM5 3h6v1h-6zM12 3h3v1h-3zM1 4h3v1h-3zM6 4h4v1h-4zM12 4h3v1h-3zM0 5h3v1h-3zM13 5h3v1h-3zM0 6h2v1h-2zM14 6h2v1h-2zM0 7h2v1h-2zM14 7h2v1h-2zM0 8h2v1h-2zM14 8h2v1h-2zM1 9h2v1h-2zM13 9h2v1h-2zM1 10h3v1h-3zM12 10h3v1h-3zM1 11h1v1h-1zM3 11h3v1h-3zM10 11h5v1h-5zM2 12h1v1h-1zM5 12h1v1h-1zM10 12h4v1h-4zM3 13h2v1h-2zM10 13h3v1h-3zM4 14h2v1h-2zM10 14h2v1h-2zM5 15h1v1h-1zM10 15h1v1h-1z"/></svg>
-      </a>
-        <!-- Live GitHub contributions, filled in by github.js (stays hidden if it can't load) -->
-        <p class="gh-stat" id="gh-stat" hidden>
-          <span class="gh-count" id="gh-count">0</span>
-          <span class="gh-caption">CONTRIBUTIONS<br>IN THE LAST YEAR</span>
-        </p>
+      <div class="nameplate">
+        <h1 class="name">Noah Krobot</h1>
+        <p class="role">Full-Stack Developer</p>
       </div>
-      <!-- TODO: your LinkedIn URL -->
-      <a class="pixel-btn icon-btn" href="#" target="_blank" rel="noopener" aria-label="LinkedIn" title="LinkedIn">
-        <svg class="pixel-icon" viewBox="0 0 16 16" width="32" height="32" shape-rendering="crispEdges" aria-hidden="true"><path fill="currentColor" d="M1 0h14v1h-14zM0 1h16v1h-16zM0 2h3v1h-3zM5 2h11v1h-11zM0 3h3v1h-3zM5 3h11v1h-11zM0 4h16v1h-16zM0 5h3v1h-3zM5 5h1v1h-1zM11 5h5v1h-5zM0 6h3v1h-3zM5 6h1v1h-1zM12 6h4v1h-4zM0 7h3v1h-3zM5 7h1v1h-1zM8 7h3v1h-3zM13 7h3v1h-3zM0 8h3v1h-3zM5 8h1v1h-1zM8 8h3v1h-3zM13 8h3v1h-3zM0 9h3v1h-3zM5 9h1v1h-1zM8 9h3v1h-3zM13 9h3v1h-3zM0 10h3v1h-3zM5 10h1v1h-1zM8 10h3v1h-3zM13 10h3v1h-3zM0 11h3v1h-3zM5 11h1v1h-1zM8 11h3v1h-3zM13 11h3v1h-3zM0 12h3v1h-3zM5 12h1v1h-1zM8 12h3v1h-3zM13 12h3v1h-3zM0 13h16v1h-16zM0 14h16v1h-16zM1 15h14v1h-14z"/></svg>
-      </a>
+
+      <!-- TODO: your own words. One or two sentences: what you build and your best proof. -->
+      <p class="pitch">
+        I build full-stack apps end to end, from C#/.NET APIs and databases to
+        React and Electron front ends. My latest one runs in production at a
+        security-systems company.
+      </p>
+
+      <div class="hero-actions">
+        <button type="button" class="btn btn-primary" id="view-projects">View projects</button>
+        <!-- TODO: put your CV in the project folder as cv.pdf (or change the link) -->
+        <a class="btn" href="cv.pdf" target="_blank" rel="noopener">Download CV</a>
+        <a class="btn icon-btn" href="https://github.com/NoahKrobot" target="_blank" rel="noopener" aria-label="GitHub" title="GitHub">
+          <svg class="icon" viewBox="0 0 16 16" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M8 0c4.42 0 8 3.58 8 8a8.013 8.013 0 0 1-5.45 7.59c-.4.08-.55-.17-.55-.38 0-.27.01-1.13.01-2.2 0-.75-.25-1.23-.54-1.48 1.78-.2 3.65-.88 3.65-3.95 0-.88-.31-1.59-.82-2.15.08-.2.36-1.02-.08-2.12 0 0-.67-.22-2.2.82-.64-.18-1.32-.27-2-.27-.68 0-1.36.09-2 .27-1.53-1.03-2.2-.82-2.2-.82-.44 1.1-.16 1.92-.08 2.12-.51.56-.82 1.28-.82 2.15 0 3.06 1.86 3.75 3.64 3.95-.23.2-.44.55-.51 1.07-.46.21-1.61.55-2.33-.66-.15-.24-.6-.83-1.23-.82-.67.01-.27.38.01.53.34.19.73.9.82 1.13.16.45.68 1.31 2.69.94 0 .67.01 1.3.01 1.49 0 .21-.15.45-.55.38A7.995 7.995 0 0 1 0 8c0-4.42 3.58-8 8-8Z"/></svg>
+        </a>
+        <!-- TODO: your LinkedIn URL -->
+        <a class="btn icon-btn" href="#" target="_blank" rel="noopener" aria-label="LinkedIn" title="LinkedIn">
+          <svg class="icon" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M20.45 20.45h-3.55v-5.57c0-1.33-.03-3.04-1.85-3.04-1.86 0-2.14 1.45-2.14 2.94v5.67H9.35V9h3.41v1.56h.05c.48-.9 1.64-1.85 3.37-1.85 3.6 0 4.27 2.37 4.27 5.46v6.28zM5.34 7.43a2.06 2.06 0 1 1 0-4.12 2.06 2.06 0 0 1 0 4.12zM7.12 20.45H3.56V9h3.56v11.45zM22.22 0H1.77C.79 0 0 .77 0 1.73v20.54C0 23.23.79 24 1.77 24h20.45c.98 0 1.78-.77 1.78-1.73V1.73C24 .77 23.2 0 22.22 0z"/></svg>
+        </a>
+      </div>
+
+      <!-- Live GitHub contributions, filled in by github.js (stays hidden if it can't load) -->
+      <p class="gh-stat" id="gh-stat" hidden>
+        <span class="gh-count" id="gh-count">0</span>
+        <span class="gh-caption">GitHub contributions in the last year</span>
+      </p>
+
+      <!-- Featured work: planets.js lists every project marked data-featured in the
+           journal here (the attribute's text is the one-line summary under its name).
+           Click one to open it straight away, no flying needed. -->
+      <section class="featured" aria-labelledby="featured-title">
+        <h2 class="featured-title" id="featured-title">Featured work</h2>
+        <ul class="featured-list" id="featured-list"></ul>
+      </section>
     </div>
+
+    <p class="scroll-hint" aria-hidden="true">
+      <span class="hint-mouse">Scroll to fly</span>
+      <span class="hint-touch">Swipe to fly &middot; tap a planet</span>
+      <span class="hint-arrow">&darr;</span>
+    </p>
   </main>
 
   <!--
@@ -56,12 +88,12 @@
   <div id="contact" class="waypoint"></div>
 
   <!-- Menu button next to the HUD's inner frame: opens the space journal too -->
-  <button type="button" class="pixel-btn icon-btn menu-btn" id="journal-menu" aria-label="Open journal" title="Journal">
-    <svg class="pixel-icon" viewBox="0 0 16 16" width="32" height="32" shape-rendering="crispEdges" aria-hidden="true"><path fill="currentColor" d="M1 2h14v1h-14zM1 3h14v1h-14zM1 4h14v1h-14zM1 7h14v1h-14zM1 8h14v1h-14zM1 9h14v1h-14zM1 12h14v1h-14zM1 13h14v1h-14zM1 14h14v1h-14z"/></svg>
+  <button type="button" class="btn icon-btn menu-btn" id="journal-menu" aria-label="Open journal" title="Journal">
+    <svg class="icon" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
   </button>
 
   <!-- Opens the space journal -->
-  <button type="button" class="pixel-btn journal-btn" id="journal-open">&#9636; INSTRUCTIONS</button>
+  <button type="button" class="btn journal-btn" id="journal-open">Instructions</button>
 
   <!--
     SPACE JOURNAL
@@ -69,26 +101,27 @@
     TODO: fill in your About text, project descriptions and links.
   -->
   <dialog id="journal" class="journal" aria-label="Captain's journal">
-    <!-- bookmark tabs sitting on top of the notebook -->
+    <!-- tabs along the top of the panel -->
     <div class="journal-tabs" role="tablist">
-      <button type="button" role="tab" data-tab="instructions">INSTRUCTIONS</button>
-      <button type="button" role="tab" data-tab="about">ABOUT ME</button>
-      <button type="button" role="tab" data-tab="projects">PROJECTS</button>
-      <button type="button" role="tab" data-tab="contact">CONTACT</button>
+      <button type="button" role="tab" data-tab="instructions">Instructions</button>
+      <button type="button" role="tab" data-tab="about">About me</button>
+      <button type="button" role="tab" data-tab="projects">Projects</button>
+      <button type="button" role="tab" data-tab="contact">Contact</button>
     </div>
 
-    <div class="journal-book">
     <button type="button" class="journal-close" aria-label="Close journal" title="Close">
-      <svg viewBox="0 0 8 8" width="24" height="24" shape-rendering="crispEdges" aria-hidden="true"><path fill="currentColor" d="M0 0h2v1h-2zM6 0h2v1h-2zM0 1h3v1h-3zM5 1h3v1h-3zM1 2h6v1h-6zM2 3h4v1h-4zM2 4h4v1h-4zM1 5h6v1h-6zM0 6h3v1h-3zM5 6h3v1h-3zM0 7h2v1h-2zM6 7h2v1h-2z"/></svg>
+      <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
     </button>
+
+    <div class="journal-book">
 
     <div class="journal-paper">
       <section class="journal-page" data-page="instructions" role="tabpanel">
-        <h3>&gt; HOW TO FLY</h3>
+        <h3>How to fly</h3>
         <ul class="journal-list">
           <li><b>Scroll</b> to steer the ship. You'll turn past three solar systems, one for each kind of project.</li>
           <li><b>Click a planet</b> to land on it and read about that project.</li>
-          <li>The big planets are shortcuts: the <b>orange ringed planet</b> opens Projects, the <b>small purple planet</b> opens About me, and the <b>purple giant</b> opens Contact.</li>
+          <li>The big planets are shortcuts: the <b>orange ringed planet</b> opens Projects, the <b>small blue planet</b> opens About me, and the <b>blue giant</b> opens Contact.</li>
           <li>Click the <b>star chart</b> (bottom-right) to fly anywhere on the route. Each dot is a planet.</li>
           <li>Press <b>H</b> to hide or show the cockpit HUD.</li>
           <li>Open this journal any time with the button at the bottom of the screen.</li>
@@ -96,7 +129,7 @@
       </section>
 
       <section class="journal-page" data-page="about" role="tabpanel">
-        <h3>&gt; ABOUT ME</h3>
+        <h3>About me</h3>
         <p>
           Write a short intro here: who you are, what you love building,
           and what kind of role you're looking for.
@@ -108,7 +141,7 @@
         Each .journal-system matches a solar system in space (same data-system).
         Each <article> becomes a planet in that system (max 3 per system).
         data-planet picks the planet's look (see PLANET_TYPES in planets.js):
-        gold, ember, ice, amethyst, rose, rocky, ocean, lava, jungle
+        gold, ember, ice, slate, crimson, rocky, ocean, lava, jungle
 
         What shows where:
           journal list  the title, .project-name, tags, the short description and VIEW PROJECT
@@ -117,21 +150,23 @@
                         loads until the pop-up opens, so the images don't slow the page.
         A <div class="slideshow"> of <img>s becomes a slideshow with < > buttons;
         each image's alt text is also shown as its caption.
+        data-featured="one-line summary" also lists the project under
+        "Featured work" on the first screen.
       -->
       <section class="journal-page" data-page="projects" role="tabpanel">
-        <h3>&gt; PROJECTS</h3>
+        <h3>Projects</h3>
         <p class="hint">Every planet out there is one of these projects. Click a name to land on it!</p>
 
         <div class="journal-system" data-system="work">
-          <h4 class="system-title">WORK SYSTEM</h4>
+          <h4 class="system-title">Work</h4>
 
           <article class="project" data-planet="gold">
             <h5>Sv ivan krstitelj</h5>
             <p>Short description: what it does, your role, and the tech you used.</p>
-            <a class="project-link" href="#">VIEW PROJECT &#9654;</a>
+            <a class="project-link" href="#">View project &rarr;</a>
           </article>
 
-          <article class="project" data-planet="ember">
+          <article class="project" data-planet="ember" data-featured="Production desktop app · .NET, React, PostgreSQL">
             <h5>Certus radni nalozi</h5>
             <p class="project-name">ORDO &ndash; Work orders &amp; service contracts</p>
             <ul class="tags">
@@ -139,7 +174,7 @@
               <li>API</li>
             </ul>
             <p>A desktop app for a security-systems company. Technicians use it to write signed work orders, and the office uses it to track scheduled maintenance contracts. It runs on a REST API and database I built and host.</p>
-            <a class="project-link" href="#">VIEW PROJECT &#9654;</a>
+            <a class="project-link" href="#">View project &rarr;</a>
             <template class="project-details">
               <div class="slideshow">
                 <img src="img/projects/certus-radni/01-work-orders.webp" alt="Work orders: searchable list of saved orders">
@@ -196,21 +231,21 @@
           <article class="project" data-planet="ice">
             <h5>Certus website</h5>
             <p>Short description: what it does, your role, and the tech you used.</p>
-            <a class="project-link" href="#">VIEW PROJECT &#9654;</a>
+            <a class="project-link" href="#">View project &rarr;</a>
           </article>
         </div>
 
         <div class="journal-system" data-system="college">
-          <h4 class="system-title">COLLEGE SYSTEM</h4>
+          <h4 class="system-title">College</h4>
 
-          <article class="project" data-planet="amethyst">
+          <article class="project" data-planet="slate" data-featured="Team platform · Scrum Master, Redis workers">
             <h5>Aiclipse</h5>
             <ul class="tags">
               <li>COMMUNITY</li>
               <li>PROJECT MANAGER</li>
             </ul>
             <p>A scalable, user-centric, and interactive platform created to bring our community together with ease.</p>
-            <a class="project-link" href="#">VIEW PROJECT &#9654;</a>
+            <a class="project-link" href="#">View project &rarr;</a>
             <template class="project-details">
               <dl class="stack">
                 <dt>Team</dt><dd>Five Guys</dd>
@@ -264,11 +299,11 @@
             </template>
           </article>
 
-          <article class="project" data-planet="rose">
+          <article class="project" data-planet="crimson">
             <h5>React 2nd year webshop</h5>
             <p class="project-name">YURKATA</p>
             <p>An online band merch store with a shopping cart and PayPal checkout for both guests and signed-in customers.</p>
-            <a class="project-link" href="#">VIEW PROJECT &#9654;</a>
+            <a class="project-link" href="#">View project &rarr;</a>
             <template class="project-details">
               <div class="slideshow">
                 <img src="img/projects/yurkata/01-home.webp" alt="YURKATA home page">
@@ -318,7 +353,7 @@
             <h5>Garry's mod .API</h5>
             <p class="project-name">Garry's Mod Workshop Manager</p>
             <p>A desktop app for browsing and publishing Garry's Mod addons, inspired by the Steam Workshop and built on a REST API I designed.</p>
-            <a class="project-link" href="#">VIEW PROJECT &#9654;</a>
+            <a class="project-link" href="#">View project &rarr;</a>
             <template class="project-details">
               <div class="slideshow">
                 <img src="img/projects/garrys-mod/01-login.webp" alt="Login and sign-up">
@@ -372,19 +407,19 @@
         </div>
 
         <div class="journal-system" data-system="ai">
-          <h4 class="system-title">AI &amp; DATA SCIENCE SYSTEM</h4>
+          <h4 class="system-title">AI &amp; data science</h4>
 
           <article class="project" data-planet="ocean">
             <h5>Phishy</h5>
             <p>Short description: what it does, your role, and the tech you used.</p>
-            <a class="project-link" href="#">VIEW PROJECT &#9654;</a>
+            <a class="project-link" href="#">View project &rarr;</a>
           </article>
 
           <article class="project" data-planet="lava">
             <h5>Game_Success_Index.pdf</h5>
             <p class="project-name">Game Success Index</p>
             <p>A score for video games that combines sales, critic reviews and player reviews, built by merging two public datasets.</p>
-            <a class="project-link" href="#">VIEW PROJECT &#9654;</a>
+            <a class="project-link" href="#">View project &rarr;</a>
             <template class="project-details">
               <div class="slideshow" style="--stage-ratio: 4 / 3">
                 <img src="img/projects/game-success-index/01-genre-heatmap.webp" alt="Average sub-index scores by genre">
@@ -432,10 +467,10 @@
             </template>
           </article>
 
-          <article class="project" data-planet="jungle">
+          <article class="project" data-planet="jungle" data-featured="Mobile app · React Native, Firebase, Cloud Vision">
             <h5>PhotoBond</h5>
             <p>A shared photo album for events and trips that sorts its own photos and closes when the event ends.</p>
-            <a class="project-link" href="#">VIEW PROJECT &#9654;</a>
+            <a class="project-link" href="#">View project &rarr;</a>
             <template class="project-details">
               <div class="slideshow" style="--stage-ratio: 4 / 3">
                 <img src="img/projects/photobond/01-gallery.webp" alt="A gallery: photo, member and day counts, and its join code">
@@ -493,12 +528,12 @@
       </section>
 
       <section class="journal-page" data-page="contact" role="tabpanel">
-        <h3>&gt; CONTACT</h3>
+        <h3>Contact</h3>
         <p>Want to work together? Send a transmission:</p>
         <div class="links">
-          <a class="pixel-btn" href="https://github.com/NoahKrobot" target="_blank" rel="noopener">GITHUB</a>
-          <a class="pixel-btn" href="#">LINKEDIN</a> <!-- TODO: your LinkedIn URL (same as at the top) -->
-          <a class="pixel-btn" href="#">EMAIL</a>
+          <a class="btn" href="https://github.com/NoahKrobot" target="_blank" rel="noopener">GitHub</a>
+          <a class="btn" href="#">LinkedIn</a> <!-- TODO: your LinkedIn URL (same as at the top) -->
+          <a class="btn" href="#">Email</a>
         </div>
       </section>
     </div>
@@ -506,9 +541,9 @@
   </dialog>
 
   <!-- Pop-up that shows a project when you click its planet -->
-  <dialog id="project-dialog" class="pixel-dialog">
+  <dialog id="project-dialog" class="project-panel">
     <button type="button" class="dialog-x" aria-label="Close" title="Close">
-      <svg viewBox="0 0 8 8" width="24" height="24" shape-rendering="crispEdges" aria-hidden="true"><path fill="currentColor" d="M0 0h2v1h-2zM6 0h2v1h-2zM0 1h3v1h-3zM5 1h3v1h-3zM1 2h6v1h-6zM2 3h4v1h-4zM2 4h4v1h-4zM1 5h6v1h-6zM0 6h3v1h-3zM5 6h3v1h-3zM0 7h2v1h-2zM6 7h2v1h-2z"/></svg>
+      <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
     </button>
     <div class="dialog-inner">
       <div class="dialog-head">
@@ -516,7 +551,7 @@
         <div class="dialog-intro"><!-- title, tags and short description --></div>
       </div>
       <div class="dialog-body"><!-- the project's <template class="project-details"> --></div>
-      <button type="button" class="pixel-btn dialog-close">CLOSE &#10005;</button>
+      <button type="button" class="btn dialog-close">Close</button>
     </div>
   </dialog>
 

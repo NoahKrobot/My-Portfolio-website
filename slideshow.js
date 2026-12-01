@@ -60,7 +60,7 @@ function setupSlideshow(show) {
 function slideButton(label, name) {
   const button = document.createElement('button');
   button.type = 'button';
-  button.className = 'pixel-btn slide-btn';
+  button.className = 'btn slide-btn';
   button.textContent = label;
   button.setAttribute('aria-label', name);
   button.title = name;

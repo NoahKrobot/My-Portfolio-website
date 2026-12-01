@@ -22,7 +22,7 @@ const PLANET_TYPES = {
   ember: {
     radius: 13, style: 'bands', bandFreq: 9, warp: 3, spin: 0.05,
     palette: COLORS.orangePlanet,
-    ring: COLORS.purpleRing, ringTilt: -0.35,
+    ring: COLORS.steelRing, ringTilt: -0.35,
   },
   ice: {
     radius: 16, style: 'bands', bandFreq: 4, warp: 6, spin: 0.03,
@@ -30,22 +30,22 @@ const PLANET_TYPES = {
     caps: ['#9cb8e4', '#e8f0ff', '#ffffff'],
     moons: [{ r: 2, orbit: 25, speed: -0.7, tilt: 0.4, palette: COLORS.moon }],
   },
-  amethyst: {
+  slate: {
     radius: 12, style: 'bands', bandFreq: 8, warp: 4, spin: 0.045,
-    palette: COLORS.purplePlanet,
+    palette: COLORS.bluePlanet,
     ring: COLORS.orangeRing, ringTilt: 0.3,
     moons: [
       { r: 2.5, orbit: 28, speed: 0.45, tilt: 0.3, palette: COLORS.moon },
-      { r: 2, orbit: 28, speed: 0.45, tilt: 0.3, palette: ['#5e1a33', '#a3332f', '#e0622b', '#ffd08a'], offset: Math.PI },
+      { r: 2, orbit: 28, speed: 0.45, tilt: 0.3, palette: ['#4a1a12', '#a3332f', '#e0622b', '#ffd08a'], offset: Math.PI },
     ],
   },
-  rose: {
+  crimson: {
     radius: 17, style: 'bands', bandFreq: 11, warp: 2.5, spin: 0.035,
-    palette: ['#2a0b2e', '#5e1a4a', '#a32f6e', '#e0609a', '#ffa3c8', '#ffe0ee'],
+    palette: ['#1a0a0c', '#4a1418', '#8a2a2a', '#c4483c', '#e8806a', '#f8c8b0'],
   },
   rocky: {
     radius: 15, style: 'craters', spin: 0.025,
-    palette: ['#1d1530', '#3a2d55', '#5f5185', '#8f82b5', '#c4b9e0'],
+    palette: ['#121418', '#262b33', '#454d5a', '#737d8c', '#b0b8c4'],
     moons: [{ r: 2, orbit: 24, speed: 0.8, tilt: -0.5, palette: ['#3a1f1a', '#7a3f1f', '#c47a2c', '#f0b54a'] }],
   },
   ocean: {
@@ -57,7 +57,7 @@ const PLANET_TYPES = {
   },
   lava: {
     radius: 16, style: 'lava', spin: 0.03,
-    palette: ['#120714', '#2a0f24', '#3d1a2e', '#5a2a3a'],          // cooled rock
+    palette: ['#0e0a0a', '#221614', '#36221c', '#4e3026'],          // cooled rock
     glow: ['#a3332f', '#e0622b', '#ff9a3d', '#ffd08a'],             // glowing cracks
     moons: [{ r: 2, orbit: 25, speed: 0.6, tilt: 0.35, palette: COLORS.moon }],
   },
@@ -233,6 +233,18 @@ const PLANET_SLOTS = {
   3: [[0.63, 0.27], [0.87, 0.5], [0.64, 0.75]],
 };
 
+// Phones (narrower than 700px): a zig-zag down the middle, so no planet hangs off the edge
+const PLANET_SLOTS_NARROW = {
+  1: [[0.55, 0.5]],
+  2: [[0.4, 0.38], [0.64, 0.64]],
+  3: [[0.38, 0.32], [0.66, 0.52], [0.4, 0.73]],
+};
+
+// A project planet's spot on screen right now, as [x, y] fractions
+function planetSlot(p) {
+  return (isNarrow() ? PLANET_SLOTS_NARROW : PLANET_SLOTS)[p.slotCount][p.slotIndex];
+}
+
 const projectDialog = document.getElementById('project-dialog');
 const dialogInner = projectDialog.querySelector('.dialog-inner');
 const dialogIntro = projectDialog.querySelector('.dialog-intro');
@@ -242,6 +254,56 @@ let dialogPlanet = null;
 
 const projectPlanets = [];
 
+// ---------- Solar systems ----------
+// One per .system in the HTML. Each has its own sun and colours (SYSTEM_THEMES in script.js),
+// and its name comes from the matching title in the journal.
+const SUN_RADIUS = 6;                                 // in art pixels
+const SUN_SPOT = { wide: [0.47, 0.2], narrow: [0.82, 0.17] };   // where the sun sits, as screen fractions
+
+const solarSystems = [...document.querySelectorAll('.system')].map((el, i) => {
+  const id = el.dataset.system;
+  const theme = SYSTEM_THEMES[id];
+  const title = document.querySelector(`.journal-system[data-system="${id}"] .system-title`);
+  return {
+    id,
+    el,
+    theme,
+    name: (title ? title.textContent.trim() : id).toUpperCase() + ' SYSTEM',   // HUD banner: "WORK SYSTEM"
+    sun: theme ? renderSun(SUN_RADIUS, theme.sun, 40 + i * 7) : null,
+    anchor: undefined,                                // camera position when it's centred
+  };
+});
+
+// How close the ship is to a system: 1 = right there, fading to 0 halfway to the next one
+function systemNearness(sys) {
+  if (sys.anchor === undefined || !sys.theme) return 0;
+  return clamp((w * 0.45 - Math.abs(cam - sys.anchor)) / (w * 0.25));
+}
+
+// The system you're in right now (or null between systems / at the start and end)
+function currentSystem() {
+  let best = null, bestNear = 0.5;
+  for (const sys of solarSystems) {
+    const near = systemNearness(sys);
+    if (near > bestNear) { best = sys; bestNear = near; }
+  }
+  return best;
+}
+
+// Called by script.js every frame, behind the planets
+function drawSuns(mx, my) {
+  const spot = isNarrow() ? SUN_SPOT.narrow : SUN_SPOT.wide;
+  for (const sys of solarSystems) {
+    const near = systemNearness(sys);
+    if (!sys.sun || near <= 0) continue;
+    const x = margin + w * spot[0] + (sys.anchor - cam) * PARALLAX.suns - mx * 6;
+    const y = margin + h * spot[1] - my * 6;
+    sctx.globalAlpha = Math.min(1, near * 1.5);       // fades in as you arrive
+    drawSprite(sys.sun, x, y);
+    sctx.globalAlpha = 1;
+  }
+}
+
 // Each .system on the flight path gets the projects from the matching
 // .journal-system in the journal (linked by data-system)
 document.querySelectorAll('.system').forEach(system => {
@@ -249,7 +311,7 @@ document.querySelectorAll('.system').forEach(system => {
     `.journal-system[data-system="${system.dataset.system}"] .project`
   )];
   if (!articles.length) return;
-  const slots = PLANET_SLOTS[Math.min(articles.length, 3)];
+  const slotCount = Math.min(articles.length, 3);
 
   articles.forEach((article, i) => {
     const type = PLANET_TYPES[article.dataset.planet] || PLANET_TYPES.rocky;
@@ -263,7 +325,8 @@ document.querySelectorAll('.system').forEach(system => {
       type,
       article,
       system,
-      slot: slots[i % slots.length],
+      slotIndex: i % slotCount,      // which spot in its system (see PLANET_SLOTS)
+      slotCount,
       canvas: planetCanvas,          // drawn into the background by drawProjectPlanets()
       ctx: pctx,
       size: PLANET_SIZE,
@@ -312,13 +375,55 @@ document.querySelectorAll('.system').forEach(system => {
 
     renderProjectPlanet(p);
     projectPlanets.push(p);
+    if (article.dataset.featured) addFeatured(p, title, article.dataset.featured);
   });
 });
 
+// ---------- Featured work (on the first screen) ----------
+// A short list beside your name, so visitors can open your best projects
+// without flying. Each row shows a small copy of the project's planet.
+// (Called while the planets above are being built, so it looks the list up itself.)
+function addFeatured(p, title, summary) {
+  const featuredList = document.getElementById('featured-list');
+  if (!featuredList) return;
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.className = 'featured-item';
+
+  const thumb = document.createElement('canvas');
+  thumb.className = 'featured-planet';
+  thumb.width = thumb.height = PLANET_SIZE;
+  thumb.setAttribute('aria-hidden', 'true');
+  thumb.getContext('2d').drawImage(p.canvas, 0, 0);
+
+  const text = document.createElement('span');
+  text.className = 'featured-text';
+  const name = document.createElement('span');
+  name.className = 'featured-name';
+  name.textContent = title;
+  const line = document.createElement('span');
+  line.className = 'featured-summary';
+  line.textContent = summary;
+  text.append(name, line);
+
+  button.append(thumb, text);
+  button.addEventListener('click', () => openProject(p));
+  // like the journal: pointing at it lights up its planet, if it's on screen
+  button.addEventListener('mouseenter', () => (listHover = p.clickable));
+  button.addEventListener('mouseleave', () => { if (listHover === p.clickable) listHover = null; });
+
+  const item = document.createElement('li');
+  item.append(button);
+  featuredList.append(item);
+}
+
 // Called by script.js whenever the page layout changes
 function layoutProjectPlanets() {
+  for (const sys of solarSystems) {
+    sys.anchor = camForElement(sys.el); // camera position when this system is centred
+  }
   for (const p of projectPlanets) {
-    p.anchor = camForElement(p.system); // camera position when this system is centred
+    p.anchor = camForElement(p.system);
   }
 }
 
@@ -326,8 +431,9 @@ function layoutProjectPlanets() {
 function drawProjectPlanets(mx, my) {
   for (const p of projectPlanets) {
     if (p.anchor === undefined) continue;
-    const x = margin + w * p.slot[0] + (p.anchor - cam) * PARALLAX.planets - mx * 8;
-    const y = margin + h * p.slot[1] - my * 8;
+    const slot = planetSlot(p);
+    const x = margin + w * slot[0] + (p.anchor - cam) * PARALLAX.planets - mx * 8;
+    const y = margin + h * slot[1] - my * 8;
 
     p.onScreen = x > -p.c && x < sceneW + p.c;
     if (!p.onScreen) {
@@ -394,7 +500,7 @@ function planetLoop(time) {
     const seconds = Math.min(elapsed, 200) / 1000;
     for (const p of projectPlanets) {
       const inDialog = p === dialogPlanet;
-      if (!p.onScreen && !inDialog) continue;    // don't spin what nobody can see
+      if ((!p.onScreen || paused) && !inDialog) continue;   // don't spin what nobody can see
       const boost = inDialog || hovered === p.clickable ? 5 : 1;
       p.spin += p.type.spin * seconds * boost;
       (p.type.moons || []).forEach((m, j) => (p.moonAngles[j] += m.speed * seconds * boost));

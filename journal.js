@@ -86,6 +86,7 @@ function openJournal(tab = 'instructions') {
 
 document.getElementById('journal-open').addEventListener('click', () => openJournal('instructions'));
 document.getElementById('journal-menu').addEventListener('click', () => openJournal('instructions'));
+document.getElementById('view-projects')?.addEventListener('click', () => openJournal('projects'));
 journal.querySelector('.journal-close').addEventListener('click', () => journal.close());
 
 // forget any project hover from inside the journal, so no planet stays highlighted
@@ -112,8 +113,7 @@ journal.querySelector('[role="tablist"]').addEventListener('keydown', e => {
 
 showJournalTab('instructions');
 
-// Nothing outside the journal uses the reading font, so the browser would only
-// download it when the journal first opens (text would be invisible for a moment).
+// The mono font is mostly used inside the journal and pop-ups, so the browser would
+// only download it when one first opens (text would be invisible for a moment).
 // Load it right away instead.
-document.fonts?.load('18px "Pixelify Sans"');
-document.fonts?.load('500 18px "Pixelify Sans"');
+document.fonts?.load('500 13px "IBM Plex Mono"');
