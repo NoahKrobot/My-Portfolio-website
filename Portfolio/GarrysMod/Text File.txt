@@ -1,0 +1,33 @@
+GARRY'S MOD WORKSHOP MANAGER
+A desktop app for browsing and publishing Garry's Mod addons, inspired by the Steam Workshop and built on a REST API I designed.
+
+Summary
+The Garry's Mod Workshop Manager is a full-stack project made of two parts: an ASP.NET Core Web API and an Electron desktop client built with React. The API manages four connected resources (workshop items, creators, maps and categories) and stores them in SQLite through Entity Framework Core. Each item belongs to one creator, one map and one category. In the desktop client, users can sign up, log in, browse every addon, see their own uploads and publish new items. Admins get extra screens for adding maps and categories and for managing other users. I started with a design-first document, then built the API in layers: controllers call service interfaces, which talk to the database. The API was tested with NUnit and Moq unit tests and a Postman collection.
+
+Key features
+
+REST API with full CRUD: four resources, each with GET all, GET by ID, POST, PUT and DELETE, for 20 endpoints in total. Swagger/OpenAPI documentation is generated automatically in development.
+Relational data model: one creator, map or category can have many items. The item service uses EF Core's Include() to eager-load related data in a single query.
+DTOs between the API and the database: controllers send and receive DTOs instead of database entities, so the API's JSON shape can change without changing the database schema.
+Code-first database: the SQLite schema is built from C# model classes. It was changed through 7 EF Core migrations, and starting data is seeded with HasData.
+Desktop client: the Workshop page shows every addon as a card with its creator, map and category names. My Items shows only the logged-in user's uploads, and Add Item publishes new addons using dropdowns filled from the API.
+Admin tools: admins see a second navigation bar with screens for adding maps and categories. The Creators screen can promote or demote admins and delete accounts after a confirmation prompt. Admins can't change or delete their own account.
+Sign-up and login: new accounts are created as regular creators, and the admin controls only appear for admin users.
+Tech stack
+
+Backend: C#, .NET 8, ASP.NET Core Web API
+Data: Entity Framework Core, SQLite
+Frontend: Electron, React 19, Vite, Electron Forge, Axios
+Testing: NUnit, Moq, Postman
+Documentation: Swagger (Swashbuckle)
+Technical highlights
+
+Layers joined by interfaces: each resource has a service interface (ICreator, IMap, ICategory, IGarrysItem) registered with ASP.NET Core's built-in dependency injection. Controllers only know about the interface, never the database.
+Tests that never touch the database: because controllers depend on interfaces, the unit tests use Moq to replace the services with mocks and check that the controllers return the right HTTP results. All 3 tests pass.
+API calls kept out of the UI: the React side never calls the API directly. It sends requests to Electron's main process over IPC (ipcRenderer.invoke / ipcMain.handle), and the main process makes the HTTPS calls with Axios. That keeps all networking in one place, including the setup needed for the local development certificate.
+Related data joined in the client: item endpoints return lightweight foreign-key IDs. The client fetches items, creators, maps and categories in parallel and matches them up to display readable names.
+My role
+Individual project for my [Service-Oriented Architecture] module, 2025. I wrote the design-first document and designed the data model. I built the API, database, migrations and tests, and the Electron/React client with all its screens.
+
+Labels
+C# · .NET 8 · ASP.NET Core · REST API · Entity Framework Core · SQLite · DTOs · Dependency Injection · NUnit · Moq · Postman · Swagger · Electron · React · Vite · JavaScript · Full-Stack

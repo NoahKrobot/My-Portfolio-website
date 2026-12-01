@@ -1,0 +1,530 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Your Name · Software Developer</title>
+
+  <!-- Fonts: Press Start 2P for titles, Pixelify Sans for short text,
+       IBM Plex Sans for long reading (the project write-ups) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;600&family=Pixelify+Sans:wght@400;500&family=Press+Start+2P&display=swap" rel="stylesheet">
+
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <!-- The animated pixel space background is drawn here by script.js -->
+  <canvas id="space" aria-hidden="true"></canvas>
+  <div class="space-shade" aria-hidden="true"></div>
+  <!-- Spaceship HUD, drawn by hud.js (press H to hide it) -->
+  <canvas id="hud" aria-hidden="true"></canvas>
+  <div id="space-labels" aria-hidden="true"><!-- planet labels are added by script.js --></div>
+
+  <!-- Opening screen: quick links, visible straight away -->
+  <main class="hero">
+    <div class="hero-links">
+      <div class="gh-row">
+      <a class="pixel-btn icon-btn" href="https://github.com/NoahKrobot" target="_blank" rel="noopener" aria-label="GitHub" title="GitHub">
+        <svg class="pixel-icon" viewBox="0 0 16 16" width="32" height="32" shape-rendering="crispEdges" aria-hidden="true"><path fill="currentColor" d="M5 0h6v1h-6zM3 1h10v1h-10zM2 2h12v1h-12zM1 3h3v1h-3zM5 3h6v1h-6zM12 3h3v1h-3zM1 4h3v1h-3zM6 4h4v1h-4zM12 4h3v1h-3zM0 5h3v1h-3zM13 5h3v1h-3zM0 6h2v1h-2zM14 6h2v1h-2zM0 7h2v1h-2zM14 7h2v1h-2zM0 8h2v1h-2zM14 8h2v1h-2zM1 9h2v1h-2zM13 9h2v1h-2zM1 10h3v1h-3zM12 10h3v1h-3zM1 11h1v1h-1zM3 11h3v1h-3zM10 11h5v1h-5zM2 12h1v1h-1zM5 12h1v1h-1zM10 12h4v1h-4zM3 13h2v1h-2zM10 13h3v1h-3zM4 14h2v1h-2zM10 14h2v1h-2zM5 15h1v1h-1zM10 15h1v1h-1z"/></svg>
+      </a>
+        <!-- Live GitHub contributions, filled in by github.js (stays hidden if it can't load) -->
+        <p class="gh-stat" id="gh-stat" hidden>
+          <span class="gh-count" id="gh-count">0</span>
+          <span class="gh-caption">CONTRIBUTIONS<br>IN THE LAST YEAR</span>
+        </p>
+      </div>
+      <!-- TODO: your LinkedIn URL -->
+      <a class="pixel-btn icon-btn" href="#" target="_blank" rel="noopener" aria-label="LinkedIn" title="LinkedIn">
+        <svg class="pixel-icon" viewBox="0 0 16 16" width="32" height="32" shape-rendering="crispEdges" aria-hidden="true"><path fill="currentColor" d="M1 0h14v1h-14zM0 1h16v1h-16zM0 2h3v1h-3zM5 2h11v1h-11zM0 3h3v1h-3zM5 3h11v1h-11zM0 4h16v1h-16zM0 5h3v1h-3zM5 5h1v1h-1zM11 5h5v1h-5zM0 6h3v1h-3zM5 6h1v1h-1zM12 6h4v1h-4zM0 7h3v1h-3zM5 7h1v1h-1zM8 7h3v1h-3zM13 7h3v1h-3zM0 8h3v1h-3zM5 8h1v1h-1zM8 8h3v1h-3zM13 8h3v1h-3zM0 9h3v1h-3zM5 9h1v1h-1zM8 9h3v1h-3zM13 9h3v1h-3zM0 10h3v1h-3zM5 10h1v1h-1zM8 10h3v1h-3zM13 10h3v1h-3zM0 11h3v1h-3zM5 11h1v1h-1zM8 11h3v1h-3zM13 11h3v1h-3zM0 12h3v1h-3zM5 12h1v1h-1zM8 12h3v1h-3zM13 12h3v1h-3zM0 13h16v1h-16zM0 14h16v1h-16zM1 15h14v1h-14z"/></svg>
+      </a>
+    </div>
+  </main>
+
+  <!--
+    FLIGHT PATH
+    These are empty on purpose: they only make the page scrollable, and mark
+    where in space each part of the trip is. All the text lives in the journal below.
+    data-system links a solar system to its projects in the journal.
+  -->
+  <div id="about" class="waypoint"></div>
+  <section id="projects">
+    <div class="system" data-system="work"></div>
+    <div class="system" data-system="college"></div>
+    <div class="system" data-system="ai"></div>
+  </section>
+  <div id="contact" class="waypoint"></div>
+
+  <!-- Menu button next to the HUD's inner frame: opens the space journal too -->
+  <button type="button" class="pixel-btn icon-btn menu-btn" id="journal-menu" aria-label="Open journal" title="Journal">
+    <svg class="pixel-icon" viewBox="0 0 16 16" width="32" height="32" shape-rendering="crispEdges" aria-hidden="true"><path fill="currentColor" d="M1 2h14v1h-14zM1 3h14v1h-14zM1 4h14v1h-14zM1 7h14v1h-14zM1 8h14v1h-14zM1 9h14v1h-14zM1 12h14v1h-14zM1 13h14v1h-14zM1 14h14v1h-14z"/></svg>
+  </button>
+
+  <!-- Opens the space journal -->
+  <button type="button" class="pixel-btn journal-btn" id="journal-open">&#9636; INSTRUCTIONS</button>
+
+  <!--
+    SPACE JOURNAL
+    Everything you want people to read goes here, one page per tab.
+    TODO: fill in your About text, project descriptions and links.
+  -->
+  <dialog id="journal" class="journal" aria-label="Captain's journal">
+    <!-- bookmark tabs sitting on top of the notebook -->
+    <div class="journal-tabs" role="tablist">
+      <button type="button" role="tab" data-tab="instructions">INSTRUCTIONS</button>
+      <button type="button" role="tab" data-tab="about">ABOUT ME</button>
+      <button type="button" role="tab" data-tab="projects">PROJECTS</button>
+      <button type="button" role="tab" data-tab="contact">CONTACT</button>
+    </div>
+
+    <div class="journal-book">
+    <button type="button" class="journal-close" aria-label="Close journal" title="Close">
+      <svg viewBox="0 0 8 8" width="24" height="24" shape-rendering="crispEdges" aria-hidden="true"><path fill="currentColor" d="M0 0h2v1h-2zM6 0h2v1h-2zM0 1h3v1h-3zM5 1h3v1h-3zM1 2h6v1h-6zM2 3h4v1h-4zM2 4h4v1h-4zM1 5h6v1h-6zM0 6h3v1h-3zM5 6h3v1h-3zM0 7h2v1h-2zM6 7h2v1h-2z"/></svg>
+    </button>
+
+    <div class="journal-paper">
+      <section class="journal-page" data-page="instructions" role="tabpanel">
+        <h3>&gt; HOW TO FLY</h3>
+        <ul class="journal-list">
+          <li><b>Scroll</b> to steer the ship. You'll turn past three solar systems, one for each kind of project.</li>
+          <li><b>Click a planet</b> to land on it and read about that project.</li>
+          <li>The big planets are shortcuts: the <b>orange ringed planet</b> opens Projects, the <b>small purple planet</b> opens About me, and the <b>purple giant</b> opens Contact.</li>
+          <li>Click the <b>star chart</b> (bottom-right) to fly anywhere on the route. Each dot is a planet.</li>
+          <li>Press <b>H</b> to hide or show the cockpit HUD.</li>
+          <li>Open this journal any time with the button at the bottom of the screen.</li>
+        </ul>
+      </section>
+
+      <section class="journal-page" data-page="about" role="tabpanel">
+        <h3>&gt; ABOUT ME</h3>
+        <p>
+          Write a short intro here: who you are, what you love building,
+          and what kind of role you're looking for.
+        </p>
+      </section>
+
+      <!--
+        PROJECTS
+        Each .journal-system matches a solar system in space (same data-system).
+        Each <article> becomes a planet in that system (max 3 per system).
+        data-planet picks the planet's look (see PLANET_TYPES in planets.js):
+        gold, ember, ice, amethyst, rose, rocky, ocean, lava, jungle
+
+        What shows where:
+          journal list  the title, .project-name, tags, the short description and VIEW PROJECT
+          pop-up        all of that (minus VIEW PROJECT) plus everything inside
+                        <template class="project-details">. Nothing in a template
+                        loads until the pop-up opens, so the images don't slow the page.
+        A <div class="slideshow"> of <img>s becomes a slideshow with < > buttons;
+        each image's alt text is also shown as its caption.
+      -->
+      <section class="journal-page" data-page="projects" role="tabpanel">
+        <h3>&gt; PROJECTS</h3>
+        <p class="hint">Every planet out there is one of these projects. Click a name to land on it!</p>
+
+        <div class="journal-system" data-system="work">
+          <h4 class="system-title">WORK SYSTEM</h4>
+
+          <article class="project" data-planet="gold">
+            <h5>Sv ivan krstitelj</h5>
+            <p>Short description: what it does, your role, and the tech you used.</p>
+            <a class="project-link" href="#">VIEW PROJECT &#9654;</a>
+          </article>
+
+          <article class="project" data-planet="ember">
+            <h5>Certus radni nalozi</h5>
+            <p class="project-name">ORDO &ndash; Work orders &amp; service contracts</p>
+            <ul class="tags">
+              <li>CLIENT</li>
+              <li>API</li>
+            </ul>
+            <p>A desktop app for a security-systems company. Technicians use it to write signed work orders, and the office uses it to track scheduled maintenance contracts. It runs on a REST API and database I built and host.</p>
+            <a class="project-link" href="#">VIEW PROJECT &#9654;</a>
+            <template class="project-details">
+              <div class="slideshow">
+                <img src="img/projects/certus-radni/01-work-orders.webp" alt="Work orders: searchable list of saved orders">
+                <img src="img/projects/certus-radni/02-calendar.webp" alt="Calendar with work orders and due services" loading="lazy">
+                <img src="img/projects/certus-radni/03-work-order-form.webp" alt="New work order: materials, technicians, hours and signature" loading="lazy">
+                <img src="img/projects/certus-radni/04-contracts.webp" alt="Scheduled maintenance contracts and their service months" loading="lazy">
+                <img src="img/projects/certus-radni/05-contract-pdf.webp" alt="Reviewing an imported contract PDF" loading="lazy">
+              </div>
+
+              <h6>Summary</h6>
+              <p>Ordo is a full-stack production app made of two parts: an ASP.NET Core Web API backed by PostgreSQL, and an Electron desktop client built with React. It covers two areas of the business. Radni nalozi (work orders) are filled in on site with the client, the materials used, the technicians and their hours, travel distance and a customer signature, then exported as branded PDFs. Redoviti servisi (scheduled maintenance) works from contract PDFs. The app reads them automatically, works out which months each client is due a service, and shows everything on a shared calendar.</p>
+              <p>The API runs on a Linux server reachable only over a private Tailscale network, and installers for Windows and Linux are built by GitHub Actions. The work started as a basic API in December 2025 and grew through 15 database migrations into a hardened system that handles real company data.</p>
+
+              <h6>Key features</h6>
+              <ul class="feature-list">
+                <li><b>Work orders, online or offline.</b> Technicians fill in a work order with pickers for clients, materials, services and technicians, and a signature pad. If the server can't be reached, the order is saved on the PC and sent later. Each order gets a number per year from the server, and a retried save never creates a duplicate.</li>
+                <li><b>PDF export.</b> Each order becomes a branded A4 PDF with custom fonts and signatures. Bulk export saves hundreds of orders into one folder per year.</li>
+                <li><b>Reading contract PDFs automatically.</b> Office staff drop in one or hundreds of contract PDFs. The app pulls out the client, address, OIB (Croatian tax number), date, contract number, price and service months, then shows a review screen before anything is saved. A renewed contract replaces the old one, and the old one moves into the contract's history.</li>
+                <li><b>Calendar.</b> One calendar shows work orders and due services together, colour-coded as work order, due, overdue or done. It has monthly progress ("1/3 done") and a shortcut to overdue services.</li>
+                <li><b>Monthly email report.</b> A background service on the API builds an Excel sheet of the services due that month and emails it to the office. It sends each month's report only once, even across restarts, and follows Zagreb local time through daylight-saving changes.</li>
+                <li><b>Admin area.</b> Unlocking with an admin key opens the screens for managing clients, materials, services, technicians and saved signatures, the monthly report settings, and an in-app "What's new" page.</li>
+                <li><b>Polished desktop experience.</b> A status bar is always visible. It shows server latency, retry countdowns, upload progress with speed and time left, and rate-limit pauses. The app also has search, filter drawers, sort menus, adjustable font size, animations and a single-instance lock.</li>
+              </ul>
+
+              <h6>Tech stack</h6>
+              <dl class="stack">
+                <dt>Backend</dt><dd>C#, .NET 8, ASP.NET Core Web API, background services</dd>
+                <dt>Data</dt><dd>Entity Framework Core, PostgreSQL (Npgsql), Docker for local development</dd>
+                <dt>Frontend</dt><dd>Electron, React 19, Vite, Electron Forge, pdf.js, @react-pdf/renderer, localforage</dd>
+                <dt>Auth</dt><dd>JWT access tokens plus refresh tokens, with the OS keychain via keytar</dd>
+                <dt>Reporting</dt><dd>ClosedXML (Excel), MailKit (SMTP)</dd>
+                <dt>Infrastructure</dt><dd>Linux VPS, systemd, Tailscale, GitHub Actions (Windows Squirrel installer and Linux .deb)</dd>
+                <dt>Documentation</dt><dd>Swagger (Swashbuckle) with JWT support</dd>
+              </dl>
+
+              <h6>Technical highlights</h6>
+              <ul class="feature-list">
+                <li><b>Fast contract import.</b> PDF text extraction runs in parallel, scaled to the PC's CPU cores. A 364-PDF import dropped from about 50 s to about 8 s. Uploads go in chunks of at most 25 contracts or 20 MB, each retried automatically, and SHA-256 hashes stop the same PDF from being stored twice.</li>
+                <li><b>One rule in two places.</b> The "when is a service due" logic exists in both the JavaScript client and the C# API, so the monthly email lists exactly what the calendar shows. A regression script checks the parser against every real contract, field by field, and covers the contract-renewal chains.</li>
+                <li><b>Protection against overload and runaway bills.</b> On the server, each PC is rate-limited per minute, gets 10 concurrent requests and a tighter limit on writes, and has a daily download budget. Database connections are capped at 30, and saves are refused with HTTP 507 before the disk fills. A traffic-shaping service (tc/cake, re-applied by a systemd timer) caps the server's outgoing traffic below the host's free monthly allowance. The client mirrors all of this with its own request queue, a write guard and a circuit breaker, so a bug stuck in a loop can't hammer the server.</li>
+                <li><b>Secure admin access.</b> Admins get short-lived JWTs and refresh tokens that last 90 days. Refresh tokens are stored hashed on the server and kept in the OS keychain on the client. A PC is locked out after 5 wrong keys, and attempts are counted in one atomic SQL upsert, so sending many guesses at once can't get around the limit.</li>
+                <li><b>Tuned for a small server.</b> Measurements showed that switching to workstation garbage collection cut the API's memory use from about 600 MB to about 280 MB under bursty load, on a 4 GB server it shares with Postgres.</li>
+                <li><b>Separate dev and production setups.</b> The API URL is set at build time from Vite env files, and the app refuses to start without one. That stops development sessions from quietly hitting production data.</li>
+              </ul>
+
+              <h6>My role</h6>
+              <p>Sole developer, working for [Certus sustavi], December 2025 to November 2026. I gathered the requirements, designed the data model and built the API, database, migrations and background services. I set up and secured the production server, and built the Electron/React client with all its screens, the PDF generation and the contract parser. I also wrote the CI pipeline, the developer and deployment docs, and a manual test plan.</p>
+
+              <h6>Labels</h6>
+              <p class="labels">C# · .NET 8 · ASP.NET Core · REST API · Entity Framework Core · PostgreSQL · JWT · Rate Limiting · Background Services · ClosedXML · MailKit · Electron · React · Vite · pdf.js · PDF Generation · Offline-First · GitHub Actions · Linux · systemd · Tailscale · Docker · Full-Stack</p>
+            </template>
+          </article>
+
+          <article class="project" data-planet="ice">
+            <h5>Certus website</h5>
+            <p>Short description: what it does, your role, and the tech you used.</p>
+            <a class="project-link" href="#">VIEW PROJECT &#9654;</a>
+          </article>
+        </div>
+
+        <div class="journal-system" data-system="college">
+          <h4 class="system-title">COLLEGE SYSTEM</h4>
+
+          <article class="project" data-planet="amethyst">
+            <h5>Aiclipse</h5>
+            <ul class="tags">
+              <li>COMMUNITY</li>
+              <li>PROJECT MANAGER</li>
+            </ul>
+            <p>A scalable, user-centric, and interactive platform created to bring our community together with ease.</p>
+            <a class="project-link" href="#">VIEW PROJECT &#9654;</a>
+            <template class="project-details">
+              <dl class="stack">
+                <dt>Team</dt><dd>Five Guys</dd>
+                <dt>Primary roles</dt><dd>Scrum Master &amp; Project Manager</dd>
+                <dt>Secondary role</dt><dd>Full Stack Developer</dd>
+              </dl>
+
+              <h6>Overview</h6>
+              <p>Since October 2026, I've been working on Aiclipse alongside the Four Guys. I helped define what AIclipse is through my roles of Scrum Master, Project Manager and Full Stack Developer.</p>
+              <p>I played a crucial role in transforming the initial idea into a well-organised product. I handled crucial aspects of the project:</p>
+              <ul class="feature-list">
+                <li><b>Agile Leadership:</b> Managing the team and Scrum workflows to secure smooth and efficient development cycles.</li>
+                <li><b>Frontend Development:</b> Designing and implementing the intuitive, comfortable, and easy-to-use AIclipse UI.</li>
+                <li><b>Backend Development:</b> Architecting the Aiclipse Community to encourage user participation.</li>
+              </ul>
+              <p>With this, I helped craft what Aiclipse is today: a scalable, user-centric, and interactive platform created to bring our community together with ease.</p>
+
+              <h6>Scrum Master</h6>
+              <p><b>Holding retrospective meetings</b><br>
+              Through the project, I held retrospective meetings at the end of each sprint where we discussed:</p>
+              <ul class="feature-list">
+                <li>What went wrong?</li>
+                <li>What can be improved?</li>
+                <li>New ideas</li>
+                <li>Notices for next sprint</li>
+              </ul>
+              <p><b>Managing the Scrum board</b><br>
+              Managing Five Guys's Scrum board through three releases and one pre-release, with sixteen total sprints, was definitely a big task.</p>
+              <p>I had to hold Sprint Planning meetings, where each member of the team would discuss what the next sprint goal is, create their backlog items and discuss the availability for the next sprint. Everything had to tie well with the expected release dates.</p>
+
+              <h6>Project Manager</h6>
+              <p><b>Managing the project AIclipse</b><br>
+              During this project, this role was closely tied to the Scrum Master role. However, this role also included addressing miscommunication, blockers, and other member-based issues that arose.</p>
+              <p>Some of the problems I had to solve:</p>
+              <ul class="feature-list">
+                <li>Ensure everyone in the team is treated equally, is respected and has equal say in important AIclipse discussions</li>
+                <li>Manage Pull Request communication issues</li>
+                <li>Ensure each member of the team knows how to operate within AIclipse</li>
+                <li>Manage the project when one of the team members was out of the project due to some personal reasons</li>
+              </ul>
+
+              <h6>Full Stack Developer</h6>
+              <p>Community is a crucial component for AIclipse's lifecycle &ndash; it handles user posts, their interactions, and is a starting point of retraining of AIclipse's AI model. Therefore, it had to be built in a manner that allows scalability and relevance.</p>
+              <p><b>Community traffic control</b><br>
+              To prevent server overload and support easier scalability, I implemented three individual community-flush workers built with Redis: the vote-flush worker, the comment-flush worker, and the click-flush worker.</p>
+              <p>Each worker waits and reads for User A's vote and doesn't push it immediately to the database, but waits for any other possible changes, even from other users.</p>
+              <ul class="feature-list">
+                <li>If there are no changes to the state within 1 minute, the state gets pushed to MongoDB.</li>
+                <li>If there are constant changes for more than 10 minutes, the state gets forcefully pushed to MongoDB.</li>
+              </ul>
+            </template>
+          </article>
+
+          <article class="project" data-planet="rose">
+            <h5>React 2nd year webshop</h5>
+            <p class="project-name">YURKATA</p>
+            <p>An online band merch store with a shopping cart and PayPal checkout for both guests and signed-in customers.</p>
+            <a class="project-link" href="#">VIEW PROJECT &#9654;</a>
+            <template class="project-details">
+              <div class="slideshow">
+                <img src="img/projects/yurkata/01-home.webp" alt="YURKATA home page">
+              </div>
+
+              <h6>Summary</h6>
+              <p>YURKATA is a full-stack web shop for band t-shirts and hoodies, built as a group project in my second year of college. Shoppers can browse and filter the catalogue, add items to a cart, and check out with PayPal, whether or not they have an account. Product suppliers list and manage their own stock, and admins manage users and orders. I owned everything to do with the shopping cart, from adding an item through to completing the order. We were the only group in our year to deliver a fully working cart.</p>
+
+              <h6>Key features</h6>
+              <ul class="feature-list">
+                <li><b>Cart for guests and customers:</b> guests can shop without signing up, and their cart is kept in the browser. Signed-in customers' carts are saved to their account in MongoDB, so they're still there on their next visit.</li>
+                <li><b>Stock-aware quantities:</b> the quantity dropdown only goes up to the stock currently available, adding the same item twice increases its quantity instead of adding a duplicate line, and sold-out items are flagged.</li>
+                <li><b>Live cart badge and totals:</b> the header shows how many items are in the cart, and the cart page recalculates the total whenever an item or quantity changes.</li>
+                <li><b>PayPal checkout:</b> payment runs through the PayPal JavaScript SDK in sandbox mode, in euro.</li>
+                <li><b>Guest checkout details:</b> guests enter their name, email, address and phone number, which are checked before the PayPal step. Their details and order are then saved.</li>
+                <li><b>Order completion:</b> a successful payment reduces stock for each item, saves the order to the customer's purchase history, and empties the cart.</li>
+                <li><b>Purchase history and returns:</b> customers can see past orders and return items, which puts the stock back.</li>
+                <li><b>Catalogue (team):</b> filtering by band, gender, colour, size and sleeve length, plus a price range slider, sorting and search.</li>
+                <li><b>Roles (team):</b> guest, customer, product supplier and admin, with JWT logins. Suppliers add and edit listings with multiple photos.</li>
+              </ul>
+
+              <h6>Tech stack</h6>
+              <dl class="stack">
+                <dt>Frontend</dt><dd>React 16, React Router, Axios, SCSS, React Bootstrap</dd>
+                <dt>Payments</dt><dd>PayPal React SDK (@paypal/react-paypal-js)</dd>
+                <dt>Backend</dt><dd>Node.js, Express, REST API</dd>
+                <dt>Database</dt><dd>MongoDB Atlas with Mongoose</dd>
+                <dt>Auth and uploads</dt><dd>JSON Web Tokens, bcrypt password hashing, Multer for image uploads</dd>
+              </dl>
+
+              <h6>Technical highlights</h6>
+              <ul class="feature-list">
+                <li><b>One cart, two storage backends:</b> the same cart page works for guests and customers. Guest carts live in localStorage, and customer carts are stored inside the customer's MongoDB record and changed through REST endpoints for add, change quantity, remove and empty. Adding to a customer's cart requires a valid login token.</li>
+                <li><b>Checkout updates everything involved:</b> one payment updates the customer's purchase history, the stock level of each product and the cart itself. Returns go the other way and add the stock back.</li>
+                <li><b>Stock checks against live data:</b> each time the cart loads, it fetches current product data instead of trusting what's stored in the browser. That stops people selecting more than is in stock and flags items that sold out after they were added.</li>
+              </ul>
+
+              <h6>My role</h6>
+              <p>Group project, [N] people. I designed and built all the shopping cart work: the guest and customer carts, the cart API routes and data model, PayPal checkout, guest checkout, and stock updates on purchase. [Add purchase history and returns here if they were also yours.] 2024.</p>
+
+              <h6>Labels</h6>
+              <p class="labels">React · JavaScript · Node.js · Express · MongoDB · Mongoose · REST API · JWT · PayPal · E-commerce · Shopping Cart · Full Stack · MERN · Group Project</p>
+            </template>
+          </article>
+
+          <article class="project" data-planet="rocky">
+            <h5>Garry's mod .API</h5>
+            <p class="project-name">Garry's Mod Workshop Manager</p>
+            <p>A desktop app for browsing and publishing Garry's Mod addons, inspired by the Steam Workshop and built on a REST API I designed.</p>
+            <a class="project-link" href="#">VIEW PROJECT &#9654;</a>
+            <template class="project-details">
+              <div class="slideshow">
+                <img src="img/projects/garrys-mod/01-login.webp" alt="Login and sign-up">
+                <img src="img/projects/garrys-mod/02-workshop-home.webp" alt="Workshop: every addon with its creator, map and category" loading="lazy">
+                <img src="img/projects/garrys-mod/03-my-items.webp" alt="My Items: the logged-in user's uploads" loading="lazy">
+                <img src="img/projects/garrys-mod/04-add-item.webp" alt="Add Item: publishing a new addon" loading="lazy">
+                <img src="img/projects/garrys-mod/05-admin-creators.webp" alt="Admin: managing creators and admin rights" loading="lazy">
+                <img src="img/projects/garrys-mod/06-admin-add-map.webp" alt="Admin: adding a map" loading="lazy">
+                <img src="img/projects/garrys-mod/07-admin-add-category.webp" alt="Admin: adding a category" loading="lazy">
+              </div>
+
+              <h6>Summary</h6>
+              <p>The Garry's Mod Workshop Manager is a full-stack project made of two parts: an ASP.NET Core Web API and an Electron desktop client built with React. The API manages four connected resources (workshop items, creators, maps and categories) and stores them in SQLite through Entity Framework Core. Each item belongs to one creator, one map and one category.</p>
+              <p>In the desktop client, users can sign up, log in, browse every addon, see their own uploads and publish new items. Admins get extra screens for adding maps and categories and for managing other users. I started with a design-first document, then built the API in layers: controllers call service interfaces, which talk to the database. The API was tested with NUnit and Moq unit tests and a Postman collection.</p>
+
+              <h6>Key features</h6>
+              <ul class="feature-list">
+                <li><b>REST API with full CRUD:</b> four resources, each with GET all, GET by ID, POST, PUT and DELETE, for 20 endpoints in total. Swagger/OpenAPI documentation is generated automatically in development.</li>
+                <li><b>Relational data model:</b> one creator, map or category can have many items. The item service uses EF Core's Include() to eager-load related data in a single query.</li>
+                <li><b>DTOs between the API and the database:</b> controllers send and receive DTOs instead of database entities, so the API's JSON shape can change without changing the database schema.</li>
+                <li><b>Code-first database:</b> the SQLite schema is built from C# model classes. It was changed through 7 EF Core migrations, and starting data is seeded with HasData.</li>
+                <li><b>Desktop client:</b> the Workshop page shows every addon as a card with its creator, map and category names. My Items shows only the logged-in user's uploads, and Add Item publishes new addons using dropdowns filled from the API.</li>
+                <li><b>Admin tools:</b> admins see a second navigation bar with screens for adding maps and categories. The Creators screen can promote or demote admins and delete accounts after a confirmation prompt. Admins can't change or delete their own account.</li>
+                <li><b>Sign-up and login:</b> new accounts are created as regular creators, and the admin controls only appear for admin users.</li>
+              </ul>
+
+              <h6>Tech stack</h6>
+              <dl class="stack">
+                <dt>Backend</dt><dd>C#, .NET 8, ASP.NET Core Web API</dd>
+                <dt>Data</dt><dd>Entity Framework Core, SQLite</dd>
+                <dt>Frontend</dt><dd>Electron, React 19, Vite, Electron Forge, Axios</dd>
+                <dt>Testing</dt><dd>NUnit, Moq, Postman</dd>
+                <dt>Documentation</dt><dd>Swagger (Swashbuckle)</dd>
+              </dl>
+
+              <h6>Technical highlights</h6>
+              <ul class="feature-list">
+                <li><b>Layers joined by interfaces:</b> each resource has a service interface (ICreator, IMap, ICategory, IGarrysItem) registered with ASP.NET Core's built-in dependency injection. Controllers only know about the interface, never the database.</li>
+                <li><b>Tests that never touch the database:</b> because controllers depend on interfaces, the unit tests use Moq to replace the services with mocks and check that the controllers return the right HTTP results. All 3 tests pass.</li>
+                <li><b>API calls kept out of the UI:</b> the React side never calls the API directly. It sends requests to Electron's main process over IPC (ipcRenderer.invoke / ipcMain.handle), and the main process makes the HTTPS calls with Axios. That keeps all networking in one place, including the setup needed for the local development certificate.</li>
+                <li><b>Related data joined in the client:</b> item endpoints return lightweight foreign-key IDs. The client fetches items, creators, maps and categories in parallel and matches them up to display readable names.</li>
+              </ul>
+
+              <h6>My role</h6>
+              <p>Individual project for my [Service-Oriented Architecture] module, 2025. I wrote the design-first document and designed the data model. I built the API, database, migrations and tests, and the Electron/React client with all its screens.</p>
+
+              <h6>Labels</h6>
+              <p class="labels">C# · .NET 8 · ASP.NET Core · REST API · Entity Framework Core · SQLite · DTOs · Dependency Injection · NUnit · Moq · Postman · Swagger · Electron · React · Vite · JavaScript · Full-Stack</p>
+            </template>
+          </article>
+        </div>
+
+        <div class="journal-system" data-system="ai">
+          <h4 class="system-title">AI &amp; DATA SCIENCE SYSTEM</h4>
+
+          <article class="project" data-planet="ocean">
+            <h5>Phishy</h5>
+            <p>Short description: what it does, your role, and the tech you used.</p>
+            <a class="project-link" href="#">VIEW PROJECT &#9654;</a>
+          </article>
+
+          <article class="project" data-planet="lava">
+            <h5>Game_Success_Index.pdf</h5>
+            <p class="project-name">Game Success Index</p>
+            <p>A score for video games that combines sales, critic reviews and player reviews, built by merging two public datasets.</p>
+            <a class="project-link" href="#">VIEW PROJECT &#9654;</a>
+            <template class="project-details">
+              <div class="slideshow" style="--stage-ratio: 4 / 3">
+                <img src="img/projects/game-success-index/01-genre-heatmap.webp" alt="Average sub-index scores by genre">
+                <img src="img/projects/game-success-index/02-clusters-pca.webp" alt="K-means clusters on the first two principal components" loading="lazy">
+                <img src="img/projects/game-success-index/03-top15-games.webp" alt="Top 15 games by Game Success Index" loading="lazy">
+              </div>
+
+              <h6>Summary</h6>
+              <p>The Game Success Index is a data analysis project that asks how a video game's sales relate to the reviews it gets from critics and players. I merged a VGChartz/Metacritic sales and ratings dataset (about 17,000 games) with a Steam dataset (about 27,000 games), then cleaned the data and filled in missing values. Before building the index, I used a correlation heatmap, PCA and k-means clustering to look at how sales and review scores relate.</p>
+              <p>Each game gets three sub-scores (sales, critic and player), which combine into one score from 0 to 1. The main finding is that good reviews are common but commercial hits are rare: more than half the games reviewed well but sold poorly, and no genre sells reliably better than the others.</p>
+
+              <h6>Key features</h6>
+              <ul class="feature-list">
+                <li><b>Two datasets merged into one table:</b> Steam's positive and negative review counts are converted to a 0&ndash;10 score so they can be compared with Metacritic user scores. The datasets are joined on cleaned game titles, giving 17,426 rows after the merge.</li>
+                <li><b>Player scores from two sources:</b> when a game has both a Metacritic user score and a Steam score, they're combined in a weighted average. Each score is weighted by the log of its review count, so Steam's very large review numbers don't drown out Metacritic.</li>
+                <li><b>Missing data handled by genre:</b> missing critic scores and counts are filled with the median for that game's genre, not the median across all games. Games with no player score from either source are removed instead of guessed.</li>
+                <li><b>Outliers capped, not deleted:</b> sales and scores are capped at the 5th and 95th percentiles. Blockbusters like GTA V stay in the data without distorting the analysis.</li>
+                <li><b>Multivariate analysis:</b> a correlation heatmap, PCA, and k-means clustering on 8,047 games, with k = 3 chosen using the elbow method.</li>
+                <li><b>Three sub-indices and a final index:</b> the sales sub-index is the mean of four regional sales columns. The critic sub-index is 75% critic score and 25% critic count, with the weights taken from the PCA results. The player sub-index is the combined player score. The three are averaged with equal weight to give the Game Success Index.</li>
+                <li><b>Benchmarking:</b> the index's top 10 is compared with top-10 lists from IMDb, OpenCritic and The Punished Backlog.</li>
+              </ul>
+
+              <h6>Tech stack</h6>
+              <dl class="stack">
+                <dt>Language and environment</dt><dd>Python, Jupyter Notebook</dd>
+                <dt>Data handling</dt><dd>pandas, NumPy</dd>
+                <dt>Analysis</dt><dd>scikit-learn (PCA, KMeans, MinMaxScaler), SciPy (skewness, Pearson correlation)</dd>
+                <dt>Visualisation</dt><dd>Matplotlib, Seaborn</dd>
+                <dt>Data sources</dt><dd>VGChartz and Metacritic sales and ratings, Steam store data</dd>
+              </dl>
+
+              <h6>Technical highlights</h6>
+              <ul class="feature-list">
+                <li><b>PCA showed that sales and scores measure different things:</b> the first component was dominated by sales (a commercial dimension) and the second by critic and player scores (a quality dimension). That justified keeping both in the index, and the PCA weights set the balance inside the critic sub-index.</li>
+                <li><b>Clustering found three groups of games:</b> 32% had low sales and average or below-average scores. 15% had high sales and strong scores. 53% had strong or moderate scores but poor sales, which shows that quality alone doesn't guarantee commercial success.</li>
+                <li><b>Skewness checked and corrected:</b> every variable was tested against a ±2 skewness threshold. A log transform fixed EU sales. Japanese sales stayed skewed because 72% of the games never sold in Japan, and this is documented as a limitation.</li>
+                <li><b>Scaling chosen so results are easy to read:</b> I used Min-Max scaling instead of standard scaling, so every sub-index and the final index sit on a 0&ndash;1 scale with no negative values.</li>
+              </ul>
+
+              <h6>My role</h6>
+              <p>Individual project for my [Data Analysis and Visualisation] module, 2026. I chose the research question and the datasets, wrote all the cleaning, analysis and index code in a Jupyter notebook, and wrote the 22-page report.</p>
+
+              <h6>Labels</h6>
+              <p class="labels">Python · pandas · NumPy · scikit-learn · PCA · K-Means · Clustering · Data Cleaning · Feature Engineering · Composite Index · Data Visualisation · Matplotlib · Seaborn · Jupyter · Data Science</p>
+            </template>
+          </article>
+
+          <article class="project" data-planet="jungle">
+            <h5>PhotoBond</h5>
+            <p>A shared photo album for events and trips that sorts its own photos and closes when the event ends.</p>
+            <a class="project-link" href="#">VIEW PROJECT &#9654;</a>
+            <template class="project-details">
+              <div class="slideshow" style="--stage-ratio: 4 / 3">
+                <img src="img/projects/photobond/01-gallery.webp" alt="A gallery: photo, member and day counts, and its join code">
+                <img src="img/projects/photobond/02-photos.webp" alt="Everyone's photos, sorted into categories" loading="lazy">
+                <img src="img/projects/photobond/03-nature-filter.webp" alt="Filtering the gallery by the Nature category" loading="lazy">
+                <img src="img/projects/photobond/04-comments.webp" alt="Comments on a photo" loading="lazy">
+                <img src="img/projects/photobond/05-photo.webp" alt="A photo from the gallery" loading="lazy">
+                <img src="img/projects/photobond/06-shop.webp" alt="Shop: buying credits" loading="lazy">
+              </div>
+
+              <h6>Summary</h6>
+              <p>PhotoBond is a cross-platform mobile app for collecting everyone's photos from one event in one place. You create a gallery for a trip, party or weekend, set when it opens and closes, and invite friends with an 8-digit code or a QR code. While the gallery is open, everyone's uploads appear for all members in real time.</p>
+              <p>Each photo is automatically sorted into categories like People, Food or Nature using Google Cloud Vision. When the event ends, the gallery becomes a read-only archive that members can still browse and download from, or turn into collages.</p>
+
+              <h6>Key features</h6>
+              <ul class="feature-list">
+                <li><b>Galleries with a lifespan:</b> each gallery goes through four states (upcoming with a countdown, live, ended and archived, or closed by its owner), and each state has its own screen.</li>
+                <li><b>Joining:</b> by 8-digit code, or by scanning the gallery's QR code with the in-app camera.</li>
+                <li><b>Live shared feed:</b> new photos and comments appear for every member instantly.</li>
+                <li><b>Automatic photo sorting:</b> Google Cloud Vision's image labels are mapped onto 8 simple categories (People, Food, Nature, Animals, Buildings, Events, Art &amp; Culture, Transport). Users can filter by category or by day of the event.</li>
+                <li><b>Comments:</b> threaded comments and replies on each photo.</li>
+                <li><b>Collage maker:</b> pick photos by day and category, build a collage, and save it to the phone and back into the gallery.</li>
+                <li><b>Pro tier with credits:</b> upgrading a gallery raises its photo, AI-sorting and member limits. You can also buy extra days or extra photo slots.</li>
+                <li><b>Member management:</b> the owner can remove members or close the gallery, and members can leave.</li>
+                <li><b>Saving and sharing:</b> download several photos at once to the phone, or share them through the system share sheet.</li>
+              </ul>
+
+              <h6>Tech stack</h6>
+              <dl class="stack">
+                <dt>App</dt><dd>React Native 0.79, React 19, Expo SDK 53</dd>
+                <dt>Navigation</dt><dd>React Navigation (native stack) and React Native Tab View</dd>
+                <dt>Backend</dt><dd>Firebase Authentication, Cloud Firestore (real-time listeners) and Firebase Storage</dd>
+                <dt>AI</dt><dd>Google Cloud Vision API (label detection)</dd>
+                <dt>Device features</dt><dd>Expo Camera (QR scanning), Image Picker, Image Manipulator, Media Library, Sharing, and react-native-view-shot for exporting collages</dd>
+                <dt>UI and animation</dt><dd>Reanimated, Gesture Handler, Gorhom Bottom Sheet, React Native Paper, Expo Blur and Linear Gradient</dd>
+                <dt>Build</dt><dd>EAS Build with development clients</dd>
+              </dl>
+
+              <h6>Technical highlights</h6>
+              <ul class="feature-list">
+                <li><b>Backend design:</b> all data lives in Firestore documents read through live listeners, with no server of my own. Galleries, members, photos, comments and collages update across devices without refreshing.</li>
+                <li><b>AI that stays within limits:</b> photos are shrunk to 300px before being sent to Vision, requests are sent a few at a time, and each has a timeout with a fallback label. Each gallery also has an AI quota that depends on its tier.</li>
+                <li><b>Photo upload pipeline:</b> photos are resized and compressed on the phone, uploaded in parallel to Storage, then labelled and saved to the gallery in one step. A progress bar shows across the whole app.</li>
+                <li><b>Time-based states:</b> the app works out from the start and end dates which screen to show and how to display "day 3 of 7". Tier limits (photos, AI, members, duration) are enforced on the phone.</li>
+              </ul>
+
+              <h6>My role</h6>
+              <p>[Solo project / built with …]: design, mobile development, Firebase data model and AI integration. [Year]</p>
+
+              <h6>Labels</h6>
+              <p class="labels">React Native · Expo · JavaScript · Firebase · Firestore · Cloud Storage · Firebase Auth · Google Cloud Vision · Computer Vision · Real-time · Mobile App · iOS · Android · QR Codes · UI/UX</p>
+            </template>
+          </article>
+        </div>
+      </section>
+
+      <section class="journal-page" data-page="contact" role="tabpanel">
+        <h3>&gt; CONTACT</h3>
+        <p>Want to work together? Send a transmission:</p>
+        <div class="links">
+          <a class="pixel-btn" href="https://github.com/NoahKrobot" target="_blank" rel="noopener">GITHUB</a>
+          <a class="pixel-btn" href="#">LINKEDIN</a> <!-- TODO: your LinkedIn URL (same as at the top) -->
+          <a class="pixel-btn" href="#">EMAIL</a>
+        </div>
+      </section>
+    </div>
+    </div><!-- /journal-book -->
+  </dialog>
+
+  <!-- Pop-up that shows a project when you click its planet -->
+  <dialog id="project-dialog" class="pixel-dialog">
+    <button type="button" class="dialog-x" aria-label="Close" title="Close">
+      <svg viewBox="0 0 8 8" width="24" height="24" shape-rendering="crispEdges" aria-hidden="true"><path fill="currentColor" d="M0 0h2v1h-2zM6 0h2v1h-2zM0 1h3v1h-3zM5 1h3v1h-3zM1 2h6v1h-6zM2 3h4v1h-4zM2 4h4v1h-4zM1 5h6v1h-6zM0 6h3v1h-3zM5 6h3v1h-3zM0 7h2v1h-2zM6 7h2v1h-2z"/></svg>
+    </button>
+    <div class="dialog-inner">
+      <div class="dialog-head">
+        <canvas class="dialog-planet" width="64" height="64" aria-hidden="true"></canvas>
+        <div class="dialog-intro"><!-- title, tags and short description --></div>
+      </div>
+      <div class="dialog-body"><!-- the project's <template class="project-details"> --></div>
+      <button type="button" class="pixel-btn dialog-close">CLOSE &#10005;</button>
+    </div>
+  </dialog>
+
+  <script src="script.js"></script>
+  <script src="slideshow.js"></script>
+  <script src="planets.js"></script>
+  <script src="journal.js"></script>
+  <script src="hud.js"></script>
+  <script src="github.js"></script>
+</body>
+</html>

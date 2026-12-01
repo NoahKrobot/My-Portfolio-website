@@ -1,0 +1,35 @@
+PhotoBond
+A shared photo album for events and trips that sorts its own photos and closes when the event ends.
+
+Summary
+PhotoBond is a cross-platform mobile app for collecting everyone's photos from one event in one place. You create a gallery for a trip, party or weekend, set when it opens and closes, and invite friends with an 8-digit code or a QR code. While the gallery is open, everyone's uploads appear for all members in real time. Each photo is automatically sorted into categories like People, Food or Nature using Google Cloud Vision. When the event ends, the gallery becomes a read-only archive that members can still browse and download from, or turn into collages.
+
+Key features
+Galleries with a lifespan: each gallery goes through four states (upcoming with a countdown, live, ended and archived, or closed by its owner), and each state has its own screen.
+Joining: by 8-digit code, or by scanning the gallery's QR code with the in-app camera.
+Live shared feed: new photos and comments appear for every member instantly.
+Automatic photo sorting: Google Cloud Vision's image labels are mapped onto 8 simple categories (People, Food, Nature, Animals, Buildings, Events, Art & Culture, Transport). Users can filter by category or by day of the event.
+Comments: threaded comments and replies on each photo.
+Collage maker: pick photos by day and category, build a collage, and save it to the phone and back into the gallery.
+Pro tier with credits: upgrading a gallery raises its photo, AI-sorting and member limits. You can also buy extra days or extra photo slots.
+Member management: the owner can remove members or close the gallery, and members can leave.
+Saving and sharing: download several photos at once to the phone, or share them through the system share sheet.
+Tech stack
+App: React Native 0.79, React 19, Expo SDK 53
+Navigation: React Navigation (native stack) and React Native Tab View
+Backend: Firebase Authentication, Cloud Firestore (real-time listeners) and Firebase Storage
+AI: Google Cloud Vision API (label detection)
+Device features: Expo Camera (QR scanning), Image Picker, Image Manipulator, Media Library, Sharing, and react-native-view-shot for exporting collages
+UI and animation: Reanimated, Gesture Handler, Gorhom Bottom Sheet, React Native Paper, Expo Blur and Linear Gradient
+Build: EAS Build with development clients
+Technical highlights
+Backend design: all data lives in Firestore documents read through live listeners, with no server of my own. Galleries, members, photos, comments and collages update across devices without refreshing.
+AI that stays within limits: photos are shrunk to 300px before being sent to Vision, requests are sent a few at a time, and each has a timeout with a fallback label. Each gallery also has an AI quota that depends on its tier.
+Photo upload pipeline: photos are resized and compressed on the phone, uploaded in parallel to Storage, then labelled and saved to the gallery in one step. A progress bar shows across the whole app.
+Time-based states: the app works out from the start and end dates which screen to show and how to display "day 3 of 7". Tier limits (photos, AI, members, duration) are enforced on the phone.
+My role
+[Solo project / built with …]: design, mobile development, Firebase data model and AI integration. [Year]
+
+Labels
+React Native Expo JavaScript Firebase Firestore Cloud Storage Firebase Auth Google Cloud Vision Computer Vision Real-time Mobile App iOS Android QR Codes UI/UX
+

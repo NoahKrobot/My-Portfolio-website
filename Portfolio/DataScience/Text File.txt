@@ -1,0 +1,33 @@
+GAME SUCCESS INDEX
+A score for video games that combines sales, critic reviews and player reviews, built by merging two public datasets.
+
+Summary
+The Game Success Index is a data analysis project that asks how a video game's sales relate to the reviews it gets from critics and players. I merged a VGChartz/Metacritic sales and ratings dataset (about 17,000 games) with a Steam dataset (about 27,000 games), then cleaned the data and filled in missing values. Before building the index, I used a correlation heatmap, PCA and k-means clustering to look at how sales and review scores relate. Each game gets three sub-scores (sales, critic and player), which combine into one score from 0 to 1. The main finding is that good reviews are common but commercial hits are rare: more than half the games reviewed well but sold poorly, and no genre sells reliably better than the others.
+
+Key features
+
+Two datasets merged into one table: Steam's positive and negative review counts are converted to a 0–10 score so they can be compared with Metacritic user scores. The datasets are joined on cleaned game titles, giving 17,426 rows after the merge.
+Player scores from two sources: when a game has both a Metacritic user score and a Steam score, they're combined in a weighted average. Each score is weighted by the log of its review count, so Steam's very large review numbers don't drown out Metacritic.
+Missing data handled by genre: missing critic scores and counts are filled with the median for that game's genre, not the median across all games. Games with no player score from either source are removed instead of guessed.
+Outliers capped, not deleted: sales and scores are capped at the 5th and 95th percentiles. Blockbusters like GTA V stay in the data without distorting the analysis.
+Multivariate analysis: a correlation heatmap, PCA, and k-means clustering on 8,047 games, with k = 3 chosen using the elbow method.
+Three sub-indices and a final index: the sales sub-index is the mean of four regional sales columns. The critic sub-index is 75% critic score and 25% critic count, with the weights taken from the PCA results. The player sub-index is the combined player score. The three are averaged with equal weight to give the Game Success Index.
+Benchmarking: the index's top 10 is compared with top-10 lists from IMDb, OpenCritic and The Punished Backlog.
+Tech stack
+
+Language and environment: Python, Jupyter Notebook
+Data handling: pandas, NumPy
+Analysis: scikit-learn (PCA, KMeans, MinMaxScaler), SciPy (skewness, Pearson correlation)
+Visualisation: Matplotlib, Seaborn
+Data sources: VGChartz and Metacritic sales and ratings, Steam store data
+Technical highlights
+
+PCA showed that sales and scores measure different things: the first component was dominated by sales (a commercial dimension) and the second by critic and player scores (a quality dimension). That justified keeping both in the index, and the PCA weights set the balance inside the critic sub-index.
+Clustering found three groups of games: 32% had low sales and average or below-average scores. 15% had high sales and strong scores. 53% had strong or moderate scores but poor sales, which shows that quality alone doesn't guarantee commercial success.
+Skewness checked and corrected: every variable was tested against a ±2 skewness threshold. A log transform fixed EU sales. Japanese sales stayed skewed because 72% of the games never sold in Japan, and this is documented as a limitation.
+Scaling chosen so results are easy to read: I used Min-Max scaling instead of standard scaling, so every sub-index and the final index sit on a 0–1 scale with no negative values.
+My role
+Individual project for my [Data Analysis and Visualisation] module, 2026. I chose the research question and the datasets, wrote all the cleaning, analysis and index code in a Jupyter notebook, and wrote the 22-page report.
+
+Labels
+Python · pandas · NumPy · scikit-learn · PCA · K-Means · Clustering · Data Cleaning · Feature Engineering · Composite Index · Data Visualisation · Matplotlib · Seaborn · Jupyter · Data Science

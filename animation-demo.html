@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Pixel Animation Demo</title>
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
+<style>
+  body {
+    background: #1a1c2c;
+    color: #f4f4f4;
+    font-family: 'Press Start 2P', monospace;
+    font-size: 12px;
+    line-height: 1.8;
+    padding: 30px;
+  }
+  section { margin-bottom: 50px; }
+  h2 { color: #ffcd75; font-size: 14px; }
+
+  /* ---------- Method 1: grid of divs (same as the tutorial) ---------- */
+  #grid {
+    display: grid;
+    grid-template-columns: repeat(12, 16px);
+    width: max-content;
+  }
+  #grid div { width: 16px; height: 16px; }
+
+  /* ---------- Method 2: sprite sheet + CSS steps() ---------- */
+  #css-sprite {
+    width: 96px;            /* one frame: 12px * 8x scale */
+    height: 80px;           /* 10px * 8x scale */
+    background-size: 192px 80px;   /* whole sheet (2 frames) scaled 8x */
+    image-rendering: pixelated;    /* keeps pixels sharp, no blur */
+    animation: play 0.6s steps(2) infinite;
+  }
+  @keyframes play {
+    from { background-position: 0 0; }
+    to   { background-position: -192px 0; }
+  }
+
+  /* ---------- Method 3: canvas ---------- */
+  canvas {
+    image-rendering: pixelated;
+    border: 4px solid #566c86;
+    width: 100%;
+    max-width: 640px;
+  }
+</style>
+</head>
+<body>
+
+<section>
+  <h2>1. Div grid (tutorial style)</h2>
+  <p>Same grid as the tutorial, recoloured every 300ms.</p>
+  <div id="grid"></div>
+</section>
+
+<section>
+  <h2>2. Sprite sheet + CSS</h2>
+  <p>No JavaScript animation, just a CSS keyframe.</p>
+  <div id="css-sprite"></div>
+</section>
+
+<section>
+  <h2>3. Canvas</h2>
+  <p>Best for movement and interactivity (click it!).</p>
+  <canvas id="stage" width="160" height="60"></canvas>
+</section>
+
+<script>
+// ---- The art: each frame is a list of rows, each letter = one pixel ----
+const PALETTE = {
+  '.': null,        // transparent
+  'k': '#1a1c2c',   // outline
+  'g': '#38b764',   // slime green
+  'w': '#f4f4f4',   // eye white
+};
+
+const FRAMES = [
+  [ // frame 0: standing
+    '............',
+    '....kkkk....',
+    '..kkggggkk..',
+    '.kggggggggk.',
+    '.kgwkggwkgk.',
+    '.kgkkggkkgk.',
+    'kggggggggggk',
+    'kggggggggggk',
+    '.kkkkkkkkkk.',
+    '............',
+  ],
+  [ // frame 1: squashed
+    '............',
+    '............',
+    '............',
+    '...kkkkkk...',
+    '.kkggggggkk.',
+    'kggwkggwkggk',
+    'kggkkggkkggk',
+    'kggggggggggk',
+    'kkkkkkkkkkkk',
+    '............',
+  ],
+];
+const W = 12, H = 10;
+
+// ===== Method 1: div grid =====
+const grid = document.getElementById('grid');
+const cells = [];
+for (let i = 0; i < W * H; i++) {
+  const cell = document.createElement('div');
+  grid.appendChild(cell);
+  cells.push(cell);
+}
+let gridFrame = 0;
+setInterval(() => {
+  const frame = FRAMES[gridFrame];
+  for (let y = 0; y < H; y++) {
+    for (let x = 0; x < W; x++) {
+      cells[y * W + x].style.background = PALETTE[frame[y][x]] || 'transparent';
+    }
+  }
+  gridFrame = (gridFrame + 1) % FRAMES.length;
+}, 300);
+
+// ===== Method 2: build a sprite-sheet image =====
+// (Normally you'd draw this in Piskel/Aseprite and export a PNG.
+//  Here we generate it from FRAMES so the demo is one file.)
+function drawFrame(ctx, frame, ox, oy) {
+  for (let y = 0; y < H; y++) {
+    for (let x = 0; x < W; x++) {
+      const color = PALETTE[frame[y][x]];
+      if (color) { ctx.fillStyle = color; ctx.fillRect(ox + x, oy + y, 1, 1); }
+    }
+  }
+}
+const sheet = document.createElement('canvas');
+sheet.width = W * FRAMES.length;
+sheet.height = H;
+FRAMES.forEach((f, i) => drawFrame(sheet.getContext('2d'), f, i * W, 0));
+document.getElementById('css-sprite').style.backgroundImage = `url(${sheet.toDataURL()})`;
+
+// ===== Method 3: canvas with a game loop =====
+const stage = document.getElementById('stage');
+const ctx = stage.getContext('2d');
+let slimeX = 0, dir = 1, hopTime = 0, jumping = 0;
+
+stage.addEventListener('click', () => { if (!jumping) jumping = 1; });
+
+function loop(t) {
+  ctx.fillStyle = '#333c57';
+  ctx.fillRect(0, 0, stage.width, stage.height);
+  ctx.fillStyle = '#566c86';
+  ctx.fillRect(0, 50, stage.width, 10);         // ground
+
+  slimeX += 0.4 * dir;
+  if (slimeX > stage.width - W || slimeX < 0) dir *= -1;
+
+  let y = 40;
+  if (jumping) {
+    jumping += 1;
+    y -= Math.sin((jumping / 40) * Math.PI) * 25;
+    if (jumping >= 40) jumping = 0;
+  }
+  const frameIndex = jumping ? 0 : Math.floor(t / 250) % FRAMES.length;
+  drawFrame(ctx, FRAMES[frameIndex], Math.round(slimeX), Math.round(y));
+
+  requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>

@@ -1,0 +1,445 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>NEURO-CIV · preview of the end outcome</title>
+<link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400;500&family=Press+Start+2P&display=swap" rel="stylesheet">
+<!--
+  NEURO-CIV PREVIEW
+  A picture of what the finished course project (Modules 0-8) should look like.
+  IMPORTANT: everything here is SCRIPTED. There is no neural network and no evolution
+  in this file: agents simply get better at finding food on a fixed timetable, and the
+  brain diagram and charts are illustrations. Building the real thing is your job.
+-->
+<style>
+  :root {
+    --bg: #0b0420; --panel: #1c0d42; --line: #3b1767; --orange: #ff9a3d;
+    --gold: #ffd08a; --lav: #c8b6ff; --text: #fff4e0; --dim: #8f82b5;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: var(--bg); color: var(--text);
+    font-family: 'Pixelify Sans', system-ui, sans-serif; font-size: 16px;
+    padding: 24px;
+  }
+  h1, h2, .badge, .stat b, button { font-family: 'Press Start 2P', monospace; }
+  h1 { font-size: 16px; color: var(--gold); margin-bottom: 10px; }
+  .sub { color: var(--lav); margin-bottom: 14px; max-width: 860px; }
+  .badge {
+    display: inline-block; margin-bottom: 20px; padding: 6px 8px;
+    font-size: 9px; color: var(--panel); background: var(--orange);
+  }
+  .grid {
+    display: grid; grid-template-columns: auto auto; gap: 24px;
+    align-items: start; width: max-content; max-width: 100%;
+  }
+  .card {
+    padding: 14px; background: var(--panel);
+    box-shadow: 0 -4px 0 var(--line), 0 4px 0 var(--line), -4px 0 0 var(--line), 4px 0 0 var(--line);
+  }
+  .card h2 { font-size: 10px; color: var(--orange); margin-bottom: 12px; }
+  canvas { display: block; max-width: 100%; image-rendering: pixelated; }
+  #world { cursor: crosshair; }
+  .stats { display: flex; flex-wrap: wrap; gap: 18px; margin-top: 12px; color: var(--lav); font-size: 14px; }
+  .stat b { margin-left: 6px; font-size: 10px; color: var(--gold); }
+  .controls { display: flex; gap: 10px; margin-top: 12px; }
+  button { padding: 8px 10px; font-size: 9px; color: var(--text); background: var(--line); border: none; cursor: pointer; }
+  button.on { color: var(--panel); background: var(--orange); }
+  .note { max-width: 512px; margin-top: 10px; font-size: 13px; line-height: 1.5; color: var(--dim); }
+  @media (max-width: 900px) { .grid { grid-template-columns: 1fr; width: auto; } }
+</style>
+</head>
+<body>
+  <h1>NEURO-CIV</h1>
+  <p class="sub">What the finished project should look and feel like: agents with neural-network brains learning
+    to find food, next to the evidence that they really learned.</p>
+  <span class="badge">PREVIEW · SCRIPTED · NOT REAL LEARNING</span>
+
+  <div class="grid">
+    <section class="card">
+      <h2>&gt; WORLD</h2>
+      <canvas id="world" width="512" height="256" aria-label="Simulated world with food and agents"></canvas>
+      <div class="stats">
+        <span class="stat">EPOCH<b id="s-epoch">0</b></span>
+        <span class="stat">GEN<b id="s-gen">0</b></span>
+        <span class="stat">POP<b id="s-pop">0</b></span>
+        <span class="stat">FOOD/AGENT<b id="s-food">–</b></span>
+      </div>
+      <div class="controls">
+        <button type="button" data-speed="1" class="on">×1</button>
+        <button type="button" data-speed="4">×4</button>
+        <button type="button" data-speed="16">×16</button>
+        <button type="button" id="reset">RESET</button>
+      </div>
+      <p class="note">Green = food (it regrows). Orange squares = agents. Click one to watch its brain.
+        Early on they wander almost at random; epoch by epoch they head for food more often.</p>
+    </section>
+
+    <section class="card">
+      <h2>&gt; BRAIN OF AGENT #<span id="sel-id">0</span></h2>
+      <canvas id="brain" width="340" height="256" aria-label="Neural network diagram"></canvas>
+      <p class="note">8 inputs → 8 hidden → 3 outputs. Orange line = positive weight, lavender = negative,
+        brighter = stronger. Brighter node = stronger activation right now.</p>
+    </section>
+
+    <section class="card">
+      <h2>&gt; LEARNING CURVE · MODULE 5</h2>
+      <canvas id="curve" width="512" height="190" aria-label="Learning curve chart"></canvas>
+      <p class="note">Average food per agent per epoch: evolved population vs the same world with evolution
+        switched off (baseline). The band shows the spread you'd get across 5 seeds.</p>
+    </section>
+
+    <section class="card">
+      <h2>&gt; EVOLUTION VS POLICY GRADIENT · MODULE 8</h2>
+      <canvas id="compare" width="340" height="190" aria-label="Comparison chart"></canvas>
+      <p class="note">Same task, same number of environment steps. Illustrative shape only: your real result
+        may look different, and explaining why is the interesting part.</p>
+    </section>
+  </div>
+
+<script>
+// ------------------------------------------------------------------
+// Settings
+// ------------------------------------------------------------------
+const W = 128, H = 64;          // world size in tiles
+const TILE = 4;                 // screen pixels per tile
+const AGENTS = 40;              // population stays at 40: a dead agent is replaced
+const EPOCH_TICKS = 300;        // simulation steps per epoch
+const CHART_EPOCHS = 60;        // epochs shown on the charts (they extend if you keep going)
+
+const COLORS = {
+  bg: '#140a30', food: [95, 195, 107], agent: '#ff9a3d', selected: '#ffd08a',
+  pos: '255, 154, 61', neg: '200, 182, 255', text: '#fff4e0', dim: '#8f82b5', grid: '#2a1550',
+};
+
+// SCRIPTED "skill": the chance an agent heads for food instead of wandering.
+// In the real project this rises because evolution improves the brains;
+// here it simply follows a curve over time.
+const skillAt = epoch => 0.08 + 0.82 * (1 - Math.exp(-epoch / 12));
+const BASELINE_SKILL = skillAt(0);
+
+const wrapX = x => ((x % W) + W) % W;
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+
+// ------------------------------------------------------------------
+// A world (we run two: the one you see, and an invisible "baseline")
+// ------------------------------------------------------------------
+let nextId = 0;
+
+function makeWorld(getSkill) {
+  const fertility = new Float32Array(W * H);
+  const phase = Math.random() * 10;
+  for (let y = 0; y < H; y++) {
+    for (let x = 0; x < W; x++) {
+      const v = 0.5 + 0.5 * Math.sin(x * 0.11 + phase + Math.sin(y * 0.17) * 2) * Math.cos(y * 0.13 - x * 0.05);
+      fertility[y * W + x] = v > 0.55 ? (v - 0.55) / 0.45 : 0;
+    }
+  }
+  const world = { fertility, food: fertility.slice(), agents: [], getSkill, epochFood: 0, popSum: 0, gen: 0 };
+  for (let i = 0; i < AGENTS; i++) world.agents.push(spawn());
+  return world;
+}
+
+function spawn(x = Math.random() * W, y = Math.random() * H) {
+  return { id: nextId++, x, y, a: Math.random() * Math.PI * 2, energy: 1, turn: 0, speed: 0, sees: 0 };
+}
+
+function nearestFood(world, ag) {
+  let best = null, bestD = Infinity;
+  const cx = Math.floor(ag.x), cy = Math.floor(ag.y);
+  for (let dy = -6; dy <= 6; dy++) {
+    const y = cy + dy;
+    if (y < 0 || y >= H) continue;
+    for (let dx = -6; dx <= 6; dx++) {
+      if (world.food[y * W + wrapX(cx + dx)] > 0.4) {
+        const d = dx * dx + dy * dy;
+        if (d < bestD) { bestD = d; best = { dx, dy }; }
+      }
+    }
+  }
+  return best;
+}
+
+function stepWorld(world) {
+  const skill = world.getSkill();
+  for (const ag of world.agents) {
+    // scripted behaviour: sometimes steer to the nearest food, otherwise wander
+    let turn = (Math.random() - 0.5) * 0.6;
+    ag.sees = 0;
+    if (Math.random() < skill) {
+      const f = nearestFood(world, ag);
+      if (f) {
+        ag.sees = 1;
+        const diff = ((Math.atan2(f.dy, f.dx) - ag.a + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
+        turn = clamp(diff, -0.35, 0.35);
+      }
+    }
+    ag.turn = turn;
+    ag.a += turn;
+    ag.speed = 0.35 + 0.25 * skill;
+    ag.x = wrapX(ag.x + Math.cos(ag.a) * ag.speed);
+    ag.y += Math.sin(ag.a) * ag.speed;
+    if (ag.y < 0 || ag.y >= H) { ag.y = clamp(ag.y, 0, H - 0.01); ag.a = -ag.a; }
+
+    const i = Math.floor(ag.y) * W + Math.floor(ag.x);
+    if (world.food[i] > 0.2) {
+      const bite = Math.min(world.food[i], 0.15);   // eating takes a few steps per tile
+      world.food[i] -= bite;
+      ag.energy = Math.min(1.5, ag.energy + bite * 0.6);
+      world.epochFood += bite;
+    }
+    ag.energy -= 0.004;
+  }
+  // the dead are replaced by newcomers (in the real project: mutated children of good parents)
+  for (let i = 0; i < world.agents.length; i++) {
+    if (world.agents[i].energy <= 0) { world.agents[i] = spawn(); world.gen++; }
+  }
+  for (let k = 0; k < 600; k++) {                                                  // food regrows
+    const i = (Math.random() * W * H) | 0;
+    world.food[i] = Math.min(world.fertility[i], world.food[i] + 0.05);
+  }
+  world.popSum += world.agents.length;
+}
+
+function closeEpoch(world) {
+  const avgPop = world.popSum / EPOCH_TICKS;
+  const perAgent = world.epochFood / Math.max(1, avgPop);
+  world.epochFood = 0;
+  world.popSum = 0;
+  return perAgent;
+}
+
+// ------------------------------------------------------------------
+// State
+// ------------------------------------------------------------------
+let main, baseline, tick, epoch, history, speed = 1, selectedId;
+
+function reset() {
+  nextId = 0;
+  tick = 0;
+  epoch = 0;
+  history = [];          // { evolved, baseline } per epoch
+  main = makeWorld(() => skillAt(epoch));
+  baseline = makeWorld(() => BASELINE_SKILL);
+  selectedId = main.agents[0].id;
+}
+
+// ------------------------------------------------------------------
+// Drawing
+// ------------------------------------------------------------------
+const worldCtx = document.getElementById('world').getContext('2d');
+const brainCtx = document.getElementById('brain').getContext('2d');
+const curveCtx = document.getElementById('curve').getContext('2d');
+const compareCtx = document.getElementById('compare').getContext('2d');
+
+const tileLayer = document.createElement('canvas');
+tileLayer.width = W; tileLayer.height = H;
+const tileCtx = tileLayer.getContext('2d');
+const tileImg = tileCtx.createImageData(W, H);
+
+function drawWorld() {
+  const bg = [20, 10, 48];
+  for (let i = 0; i < W * H; i++) {
+    const f = main.food[i];
+    for (let c = 0; c < 3; c++) tileImg.data[i * 4 + c] = bg[c] + (COLORS.food[c] - bg[c]) * f;
+    tileImg.data[i * 4 + 3] = 255;
+  }
+  tileCtx.putImageData(tileImg, 0, 0);
+  worldCtx.imageSmoothingEnabled = false;
+  worldCtx.drawImage(tileLayer, 0, 0, W * TILE, H * TILE);
+
+  for (const ag of main.agents) {
+    worldCtx.fillStyle = ag.id === selectedId ? COLORS.selected : COLORS.agent;
+    worldCtx.fillRect(Math.floor(ag.x) * TILE, Math.floor(ag.y) * TILE, TILE, TILE);
+  }
+  const sel = selectedAgent();
+  if (sel) {   // brackets around the followed agent
+    const x = Math.floor(sel.x) * TILE + 2, y = Math.floor(sel.y) * TILE + 2, r = 9, l = 4;
+    worldCtx.fillStyle = COLORS.selected;
+    for (const sx of [-1, 1]) for (const sy of [-1, 1]) {
+      worldCtx.fillRect(x + sx * r - (sx < 0 ? 0 : 1), y + sy * r - (sy < 0 ? 0 : 1) - (sy < 0 ? 0 : l - 1), 1, l);
+      worldCtx.fillRect(x + sx * r - (sx < 0 ? 0 : l - 1), y + sy * r - (sy < 0 ? 0 : 1), l, 1);
+    }
+  }
+}
+
+function selectedAgent() {
+  let sel = main.agents.find(a => a.id === selectedId);
+  if (!sel) {                       // followed agent died: follow the oldest instead
+    sel = main.agents.reduce((a, b) => (a.id < b.id ? a : b));
+    selectedId = sel.id;
+  }
+  return sel;
+}
+
+// Illustrative brain: fixed random weights, activations driven by what the agent is doing.
+const IN = ['FOOD AHEAD', 'FOOD LEFT', 'FOOD RIGHT', 'FOOD HERE', 'ENERGY', 'SEES FOOD', 'HEADING X', 'HEADING Y'];
+const OUT = ['TURN', 'SPEED', 'SETTLE'];
+const fakeW1 = Array.from({ length: 64 }, () => Math.random() * 2 - 1);
+const fakeW2 = Array.from({ length: 24 }, () => Math.random() * 2 - 1);
+const hiddenPhase = Array.from({ length: 8 }, () => Math.random() * 6);
+
+function foodAt(ag, angle, dist) {
+  const x = wrapX(Math.floor(ag.x + Math.cos(ag.a + angle) * dist));
+  const y = clamp(Math.floor(ag.y + Math.sin(ag.a + angle) * dist), 0, H - 1);
+  return main.food[y * W + x];
+}
+
+function drawBrain(time) {
+  const ag = selectedAgent();
+  document.getElementById('sel-id').textContent = ag.id;
+  const inputs = [foodAt(ag, 0, 2), foodAt(ag, -0.8, 2), foodAt(ag, 0.8, 2), foodAt(ag, 0, 0),
+                  ag.energy / 1.5, ag.sees, Math.cos(ag.a), Math.sin(ag.a)];
+  const hidden = hiddenPhase.map((p, j) => Math.sin(time * 0.002 * (1 + j * 0.15) + p) * (0.4 + 0.6 * ag.sees));
+  const outputs = [ag.turn / 0.35, (ag.speed - 0.35) / 0.25, Math.max(0, Math.sin(time * 0.0013)) * 0.3];
+
+  const xIn = 104, xHid = 190, xOut = 264;
+  const yIn = i => 22 + i * 30, yHid = i => 22 + i * 30, yOut = i => 68 + i * 60;
+  brainCtx.clearRect(0, 0, 340, 256);
+
+  const edge = (x1, y1, x2, y2, w) => {
+    brainCtx.strokeStyle = `rgba(${w > 0 ? COLORS.pos : COLORS.neg}, ${0.08 + 0.55 * Math.abs(w)})`;
+    brainCtx.lineWidth = 1;
+    brainCtx.beginPath(); brainCtx.moveTo(x1, y1); brainCtx.lineTo(x2, y2); brainCtx.stroke();
+  };
+  for (let i = 0; i < 8; i++) for (let j = 0; j < 8; j++) edge(xIn, yIn(i), xHid, yHid(j), fakeW1[i * 8 + j]);
+  for (let j = 0; j < 8; j++) for (let k = 0; k < 3; k++) edge(xHid, yHid(j), xOut, yOut(k), fakeW2[j * 3 + k]);
+
+  const node = (x, y, v) => {
+    const a = clamp(Math.abs(v), 0, 1);
+    brainCtx.fillStyle = `rgba(255, 208, 138, ${0.15 + 0.85 * a})`;
+    brainCtx.fillRect(x - 5, y - 5, 10, 10);
+    brainCtx.strokeStyle = COLORS.grid;
+    brainCtx.strokeRect(x - 5.5, y - 5.5, 11, 11);
+  };
+  brainCtx.font = "11px 'Pixelify Sans', sans-serif";
+  brainCtx.textBaseline = 'middle';
+  inputs.forEach((v, i) => {
+    node(xIn, yIn(i), v);
+    brainCtx.fillStyle = COLORS.dim; brainCtx.textAlign = 'right';
+    brainCtx.fillText(IN[i], xIn - 12, yIn(i));
+  });
+  hidden.forEach((v, j) => node(xHid, yHid(j), v));
+  outputs.forEach((v, k) => {
+    node(xOut, yOut(k), v);
+    brainCtx.fillStyle = COLORS.text; brainCtx.textAlign = 'left';
+    brainCtx.fillText(OUT[k], xOut + 12, yOut(k));
+  });
+}
+
+function axes(ctx, w, h, maxX, maxY, xLabel, yLabel) {
+  const L = 44, B = h - 26;
+  ctx.clearRect(0, 0, w, h);
+  ctx.strokeStyle = COLORS.grid; ctx.lineWidth = 1;
+  for (let k = 0; k <= 4; k++) {
+    const y = B - (B - 12) * k / 4;
+    ctx.beginPath(); ctx.moveTo(L, y); ctx.lineTo(w - 10, y); ctx.stroke();
+  }
+  ctx.fillStyle = COLORS.dim; ctx.font = "11px 'Pixelify Sans', sans-serif";
+  ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+  ctx.fillText(xLabel, (L + w - 10) / 2, B + 8);
+  ctx.fillText('0', L, B + 8); ctx.fillText(String(maxX), w - 14, B + 8);
+  ctx.save(); ctx.translate(12, (B + 12) / 2); ctx.rotate(-Math.PI / 2); ctx.textBaseline = 'middle';
+  ctx.fillText(yLabel, 0, 0); ctx.restore();
+  return { X: e => L + (w - 10 - L) * e / maxX, Y: v => B - (B - 12) * v / maxY };
+}
+
+function line(ctx, pts, color) {
+  ctx.strokeStyle = color; ctx.lineWidth = 2;
+  ctx.beginPath();
+  pts.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
+  ctx.stroke();
+}
+
+function band(ctx, upper, lower, color) {
+  if (upper.length < 2) return;
+  ctx.fillStyle = color;
+  ctx.beginPath();
+  upper.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
+  lower.slice().reverse().forEach(([x, y]) => ctx.lineTo(x, y));
+  ctx.closePath(); ctx.fill();
+}
+
+function legend(ctx, items, x, y) {
+  ctx.font = "11px 'Pixelify Sans', sans-serif"; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+  items.forEach(([label, color], i) => {
+    ctx.fillStyle = color; ctx.fillRect(x, y + i * 16 - 2, 12, 4);
+    ctx.fillStyle = COLORS.text; ctx.fillText(label, x + 18, y + i * 16);
+  });
+}
+
+function drawCurve() {
+  const maxX = Math.max(CHART_EPOCHS, history.length);
+  const maxY = Math.max(1, ...history.map(h => h.evolved * 1.25));
+  const { X, Y } = axes(curveCtx, 512, 190, maxX, maxY, 'epoch', 'food / agent');
+  const ev = history.map((h, e) => [X(e), Y(h.evolved)]);
+  const bl = history.map((h, e) => [X(e), Y(h.baseline)]);
+  band(curveCtx, history.map((h, e) => [X(e), Y(h.evolved * 1.12)]), history.map((h, e) => [X(e), Y(h.evolved * 0.88)]), 'rgba(255,154,61,0.18)');
+  band(curveCtx, history.map((h, e) => [X(e), Y(h.baseline * 1.15)]), history.map((h, e) => [X(e), Y(h.baseline * 0.85)]), 'rgba(200,182,255,0.15)');
+  line(curveCtx, bl, '#c8b6ff');
+  line(curveCtx, ev, '#ff9a3d');
+  legend(curveCtx, [['evolved', '#ff9a3d'], ['baseline (no evolution)', '#c8b6ff']], 56, 22);
+}
+
+function drawCompare() {
+  const n = history.length, maxX = Math.max(CHART_EPOCHS, n);
+  const { X, Y } = axes(compareCtx, 340, 190, maxX, 1, 'environment steps', 'return');
+  const evo = e => skillAt(e);                                                  // illustrative shapes
+  const pg = e => 0.08 + 0.88 * (1 - Math.exp(-Math.max(0, e - 6) / 9));
+  const pts = f => Array.from({ length: n }, (_, e) => [X(e), Y(f(e))]);
+  line(compareCtx, pts(pg), '#5fc36b');
+  line(compareCtx, pts(evo), '#ff9a3d');
+  legend(compareCtx, [['evolution', '#ff9a3d'], ['policy gradient', '#5fc36b']], 56, 22);
+}
+
+function drawStats() {
+  document.getElementById('s-epoch').textContent = epoch;
+  document.getElementById('s-gen').textContent = Math.floor(tick / 150);   // scripted: a generation every half epoch
+  document.getElementById('s-pop').textContent = main.agents.length;
+  const last = history.at(-1);
+  document.getElementById('s-food').textContent = last ? last.evolved.toFixed(2) : '–';
+}
+
+// ------------------------------------------------------------------
+// Loop and controls
+// ------------------------------------------------------------------
+function frame(time) {
+  for (let s = 0; s < speed; s++) {
+    stepWorld(main);
+    stepWorld(baseline);
+    if (++tick % EPOCH_TICKS === 0) {
+      history.push({ evolved: closeEpoch(main), baseline: closeEpoch(baseline) });
+      epoch++;
+    }
+  }
+  drawWorld();
+  drawBrain(time);
+  drawCurve();
+  drawCompare();
+  drawStats();
+  requestAnimationFrame(frame);
+}
+
+document.querySelectorAll('[data-speed]').forEach(btn => btn.addEventListener('click', () => {
+  speed = Number(btn.dataset.speed);
+  document.querySelectorAll('[data-speed]').forEach(b => b.classList.toggle('on', b === btn));
+}));
+document.getElementById('reset').addEventListener('click', reset);
+
+document.getElementById('world').addEventListener('click', e => {
+  const r = e.target.getBoundingClientRect();
+  const tx = (e.clientX - r.left) / r.width * W, ty = (e.clientY - r.top) / r.height * H;
+  let best = null, bestD = 9;
+  for (const ag of main.agents) {
+    const d = (ag.x - tx) ** 2 + (ag.y - ty) ** 2;
+    if (d < bestD) { bestD = d; best = ag; }
+  }
+  if (best) selectedId = best.id;
+});
+
+reset();
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>

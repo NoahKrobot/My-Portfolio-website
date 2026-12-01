@@ -1,0 +1,34 @@
+YURKATA
+An online band merch store with a shopping cart and PayPal checkout for both guests and signed-in customers.
+
+Summary
+YURKATA is a full-stack web shop for band t-shirts and hoodies, built as a group project in my second year of college. Shoppers can browse and filter the catalogue, add items to a cart, and check out with PayPal, whether or not they have an account. Product suppliers list and manage their own stock, and admins manage users and orders. I owned everything to do with the shopping cart, from adding an item through to completing the order. We were the only group in our year to deliver a fully working cart.
+
+Key features
+
+Cart for guests and customers: guests can shop without signing up, and their cart is kept in the browser. Signed-in customers' carts are saved to their account in MongoDB, so they're still there on their next visit.
+Stock-aware quantities: the quantity dropdown only goes up to the stock currently available, adding the same item twice increases its quantity instead of adding a duplicate line, and sold-out items are flagged.
+Live cart badge and totals: the header shows how many items are in the cart, and the cart page recalculates the total whenever an item or quantity changes.
+PayPal checkout: payment runs through the PayPal JavaScript SDK in sandbox mode, in euro.
+Guest checkout details: guests enter their name, email, address and phone number, which are checked before the PayPal step. Their details and order are then saved.
+Order completion: a successful payment reduces stock for each item, saves the order to the customer's purchase history, and empties the cart.
+Purchase history and returns: customers can see past orders and return items, which puts the stock back.
+Catalogue (team): filtering by band, gender, colour, size and sleeve length, plus a price range slider, sorting and search.
+Roles (team): guest, customer, product supplier and admin, with JWT logins. Suppliers add and edit listings with multiple photos.
+Tech stack
+
+Frontend: React 16, React Router, Axios, SCSS, React Bootstrap
+Payments: PayPal React SDK (@paypal/react-paypal-js)
+Backend: Node.js, Express, REST API
+Database: MongoDB Atlas with Mongoose
+Auth and uploads: JSON Web Tokens, bcrypt password hashing, Multer for image uploads
+Technical highlights
+
+One cart, two storage backends: the same cart page works for guests and customers. Guest carts live in localStorage, and customer carts are stored inside the customer's MongoDB record and changed through REST endpoints for add, change quantity, remove and empty. Adding to a customer's cart requires a valid login token.
+Checkout updates everything involved: one payment updates the customer's purchase history, the stock level of each product and the cart itself. Returns go the other way and add the stock back.
+Stock checks against live data: each time the cart loads, it fetches current product data instead of trusting what's stored in the browser. That stops people selecting more than is in stock and flags items that sold out after they were added.
+My role
+Group project, [N] people. I designed and built all the shopping cart work: the guest and customer carts, the cart API routes and data model, PayPal checkout, guest checkout, and stock updates on purchase. [Add purchase history and returns here if they were also yours.] 2024.
+
+Labels
+React · JavaScript · Node.js · Express · MongoDB · Mongoose · REST API · JWT · PayPal · E-commerce · Shopping Cart · Full Stack · MERN · Group Project

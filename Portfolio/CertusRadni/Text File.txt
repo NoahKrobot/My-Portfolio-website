@@ -1,0 +1,37 @@
+ORDO – WORK ORDERS & SERVICE CONTRACTS
+A desktop app for a security-systems company. Technicians use it to write signed work orders, and the office uses it to track scheduled maintenance contracts. It runs on a REST API and database I built and host.
+
+Summary
+Ordo is a full-stack production app made of two parts: an ASP.NET Core Web API backed by PostgreSQL, and an Electron desktop client built with React. It covers two areas of the business. Radni nalozi (work orders) are filled in on site with the client, the materials used, the technicians and their hours, travel distance and a customer signature, then exported as branded PDFs. Redoviti servisi (scheduled maintenance) works from contract PDFs. The app reads them automatically, works out which months each client is due a service, and shows everything on a shared calendar. The API runs on a Linux server reachable only over a private Tailscale network, and installers for Windows and Linux are built by GitHub Actions. The work started as a basic API in December 2025 and grew through 15 database migrations into a hardened system that handles real company data.
+
+Key features
+
+Work orders, online or offline. Technicians fill in a work order with pickers for clients, materials, services and technicians, and a signature pad. If the server can't be reached, the order is saved on the PC and sent later. Each order gets a number per year from the server, and a retried save never creates a duplicate.
+PDF export. Each order becomes a branded A4 PDF with custom fonts and signatures. Bulk export saves hundreds of orders into one folder per year.
+Reading contract PDFs automatically. Office staff drop in one or hundreds of contract PDFs. The app pulls out the client, address, OIB (Croatian tax number), date, contract number, price and service months, then shows a review screen before anything is saved. A renewed contract replaces the old one, and the old one moves into the contract's history.
+Calendar. One calendar shows work orders and due services together, colour-coded as work order, due, overdue or done. It has monthly progress ("1/3 done") and a shortcut to overdue services.
+Monthly email report. A background service on the API builds an Excel sheet of the services due that month and emails it to the office. It sends each month's report only once, even across restarts, and follows Zagreb local time through daylight-saving changes.
+Admin area. Unlocking with an admin key opens the screens for managing clients, materials, services, technicians and saved signatures, the monthly report settings, and an in-app "What's new" page.
+Polished desktop experience. A status bar is always visible. It shows server latency, retry countdowns, upload progress with speed and time left, and rate-limit pauses. The app also has search, filter drawers, sort menus, adjustable font size, animations and a single-instance lock.
+Tech stack
+
+Backend: C#, .NET 8, ASP.NET Core Web API, background services
+Data: Entity Framework Core, PostgreSQL (Npgsql), Docker for local development
+Frontend: Electron, React 19, Vite, Electron Forge, pdf.js, @react-pdf/renderer, localforage
+Auth: JWT access tokens plus refresh tokens, with the OS keychain via keytar
+Reporting: ClosedXML (Excel), MailKit (SMTP)
+Infrastructure: Linux VPS, systemd, Tailscale, GitHub Actions (Windows Squirrel installer and Linux .deb)
+Documentation: Swagger (Swashbuckle) with JWT support
+Technical highlights
+
+Fast contract import. PDF text extraction runs in parallel, scaled to the PC's CPU cores. A 364-PDF import dropped from about 50 s to about 8 s. Uploads go in chunks of at most 25 contracts or 20 MB, each retried automatically, and SHA-256 hashes stop the same PDF from being stored twice.
+One rule in two places. The "when is a service due" logic exists in both the JavaScript client and the C# API, so the monthly email lists exactly what the calendar shows. A regression script checks the parser against every real contract, field by field, and covers the contract-renewal chains.
+Protection against overload and runaway bills. On the server, each PC is rate-limited per minute, gets 10 concurrent requests and a tighter limit on writes, and has a daily download budget. Database connections are capped at 30, and saves are refused with HTTP 507 before the disk fills. A traffic-shaping service (tc/cake, re-applied by a systemd timer) caps the server's outgoing traffic below the host's free monthly allowance. The client mirrors all of this with its own request queue, a write guard and a circuit breaker, so a bug stuck in a loop can't hammer the server.
+Secure admin access. Admins get short-lived JWTs and refresh tokens that last 90 days. Refresh tokens are stored hashed on the server and kept in the OS keychain on the client. A PC is locked out after 5 wrong keys, and attempts are counted in one atomic SQL upsert, so sending many guesses at once can't get around the limit.
+Tuned for a small server. Measurements showed that switching to workstation garbage collection cut the API's memory use from about 600 MB to about 280 MB under bursty load, on a 4 GB server it shares with Postgres.
+Separate dev and production setups. The API URL is set at build time from Vite env files, and the app refuses to start without one. That stops development sessions from quietly hitting production data.
+My role
+Sole developer, working for [Certus sustavi], December 2025 to November 2026. I gathered the requirements, designed the data model and built the API, database, migrations and background services. I set up and secured the production server, and built the Electron/React client with all its screens, the PDF generation and the contract parser. I also wrote the CI pipeline, the developer and deployment docs, and a manual test plan.
+
+Labels
+C# · .NET 8 · ASP.NET Core · REST API · Entity Framework Core · PostgreSQL · JWT · Rate Limiting · Background Services · ClosedXML · MailKit · Electron · React · Vite · pdf.js · PDF Generation · Offline-First · GitHub Actions · Linux · systemd · Tailscale · Docker · Full-Stack

@@ -1,0 +1,1871 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Your Name · Software Developer</title>
+
+  <!-- Same fonts as the space version -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400;500&family=Press+Start+2P&display=swap" rel="stylesheet">
+
+  <style>
+    :root {
+      --font-pixel: 'Press Start 2P', monospace;
+      --font-body: 'Pixelify Sans', system-ui, sans-serif;
+      --ink: #12161c;
+      --cream: #f4f5f2;
+      --orange: #f0a04a;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    html { scroll-behavior: smooth; }
+
+    body {
+      background: #8e9ca8;           /* shown for a split second before the canvas draws */
+      color: var(--cream);
+      font-family: var(--font-body);
+      overflow-x: hidden;
+    }
+
+    /* ---------- The sea (drawn by the script below) ---------- */
+    #sea {
+      position: fixed;
+      top: 0;
+      left: 0;
+      z-index: -1;
+      image-rendering: pixelated;    /* keeps the scaled-up pixels crisp */
+    }
+
+    /* The page is just one long dive. Its height decides how long the
+       trip to the sea floor takes: more vh = a slower, longer dive.
+       Content for each zone can go in here later. */
+    .dive { height: 1000vh; }
+
+    /* ---------- "Scroll to dive" hint on the first screen ---------- */
+    .scroll-hint {
+      position: fixed;
+      left: 50%;
+      bottom: 28px;
+      transform: translateX(-50%);
+      font-family: var(--font-pixel);
+      font-size: 11px;
+      letter-spacing: 1px;
+      text-align: center;
+      text-shadow: 2px 2px 0 var(--ink);
+      pointer-events: none;
+      transition: opacity 0.4s;
+    }
+    .scroll-hint span {
+      display: block;
+      margin-top: 10px;
+      color: var(--orange);
+      animation: bob 1.2s steps(2) infinite;
+    }
+    .scroll-hint.hidden { opacity: 0; }
+    @keyframes bob { 50% { transform: translateY(6px); } }
+
+    /* ---------- Depth gauge on the right ---------- */
+    .depth-hud {
+      position: fixed;
+      right: 22px;
+      top: 50%;
+      transform: translateY(-50%);
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 12px;
+      font-family: var(--font-pixel);
+      text-shadow: 2px 2px 0 var(--ink);
+      transition: opacity 0.4s;
+    }
+    .depth-hud.at-surface { opacity: 0.4; }
+
+    .gauge {
+      position: relative;
+      width: 10px;
+      height: 44vh;
+      background: linear-gradient(#4a8790, #35677d 15%, #1f3a53 35%, #111b2b 60%, #06070f);
+      outline: 3px solid var(--ink);
+      box-shadow: 0 0 0 5px rgba(244, 245, 242, 0.5);
+    }
+    .gauge-tick {
+      position: absolute;
+      right: 14px;
+      font-size: 7px;
+      color: rgba(244, 245, 242, 0.8);
+      transform: translateY(-50%);
+      white-space: nowrap;
+    }
+    .gauge-tick::after {
+      content: '';
+      position: absolute;
+      right: -14px;
+      top: 50%;
+      width: 10px;
+      height: 2px;
+      background: rgba(244, 245, 242, 0.6);
+    }
+    .gauge-marker {
+      position: absolute;
+      left: 14px;
+      width: 0;
+      height: 0;
+      border: 6px solid transparent;
+      border-right: 8px solid var(--orange);
+      border-left: 0;
+      transform: translateY(-50%);
+      filter: drop-shadow(2px 2px 0 var(--ink));
+    }
+    .depth-readout { font-size: 13px; }
+    .depth-zone { font-size: 8px; color: var(--orange); }
+
+    .surface-btn {
+      font-family: var(--font-pixel);
+      font-size: 8px;
+      color: var(--cream);
+      background: var(--ink);
+      border: 2px solid var(--cream);
+      padding: 6px 8px;
+      cursor: pointer;
+      visibility: hidden;
+    }
+    .surface-btn:hover { color: var(--orange); border-color: var(--orange); }
+    .surface-btn.show { visibility: visible; }
+
+    /* ---------- Zone title that pops up when you enter a new zone ---------- */
+    .zone-toast {
+      position: fixed;
+      left: 50%;
+      top: 22%;
+      transform: translateX(-50%);
+      text-align: center;
+      font-family: var(--font-pixel);
+      font-size: clamp(16px, 3vw, 28px);
+      text-shadow: 3px 3px 0 var(--ink);
+      white-space: nowrap;
+      opacity: 0;
+      transition: opacity 0.6s;
+      pointer-events: none;
+    }
+    .zone-toast.show { opacity: 1; }
+    .zone-toast small {
+      display: block;
+      margin-top: 14px;
+      font-size: 10px;
+      color: #f6d29a;
+    }
+
+    @media (max-width: 700px) {
+      .depth-hud { right: 12px; }
+      .gauge-tick { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <canvas id="sea" aria-hidden="true"></canvas>
+
+  <div class="scroll-hint" id="scroll-hint">SCROLL TO DIVE<span>&#9660;</span></div>
+
+  <div class="depth-hud at-surface" id="depth-hud" aria-hidden="true">
+    <div class="gauge" id="gauge"><div class="gauge-marker" id="gauge-marker"></div></div>
+    <div class="depth-readout" id="depth-readout">0 M</div>
+    <div class="depth-zone" id="depth-zone">SEA LEVEL</div>
+    <button type="button" class="surface-btn" id="surface-btn">SURFACE &#9650;</button>
+  </div>
+
+  <div class="zone-toast" id="zone-toast" aria-live="polite"></div>
+
+  <main class="dive"></main>
+
+<script>
+// =====================================================
+//  Pixel-art sea background
+//  The page is one long dive. At the top: a cloudy
+//  afternoon, a small port under a cliff and a grey steel
+//  trawler. Scrolling down takes the camera through four
+//  depth zones to the sea floor.
+//
+//  Everything is drawn on a tiny canvas that CSS scales up,
+//  so each art pixel becomes a chunky square block.
+//  "World y" below means art pixels from the top of the page.
+// =====================================================
+
+const PIXEL = window.innerWidth < 700 ? 3 : 4; // screen size of one art pixel
+
+// ---- Camera & feel (play with these!) ----
+const CAMERA_EASE = 6;       // how fast the camera catches up with the scroll (lower = floatier)
+const STREAKS = 0.9;         // how much floating specks stretch when you scroll fast (0 = off)
+const FAR_PARALLAX = 0.7;    // far-away sea creatures (whale, giant squid) drift by slower
+
+// ---- Depth above the water ----
+// Everything above the sea sits at a distance z: 0 = right in front of you
+// (the port and the ship), 1 = the horizon. The further away something is,
+// the less it moves when you scroll or move the mouse, and the hazier it gets.
+const HORIZON_PARALLAX = 0.7; // how much the horizon moves when you scroll (1 = as much as the page)
+const SKY_PARALLAX = 0.45;    // the sky moves even less
+const LOOK = 6;               // how far (in art pixels) far things slide when you move the mouse. 0 = off
+
+// The depth zones. "to" is how far down the dive (0 = surface, 1 = sea floor) each zone ends.
+const ZONES = [
+  { name: 'SUNLIT ZONE',   to: 0.18, m0: 0,    m1: 200  },
+  { name: 'TWILIGHT ZONE', to: 0.42, m0: 200,  m1: 1000 },
+  { name: 'MIDNIGHT ZONE', to: 0.78, m0: 1000, m1: 4000 },
+  { name: 'THE ABYSS',     to: 1.00, m0: 4000, m1: 6000 },
+];
+
+const COLORS = {
+  // overcast sky, from the horizon up to the top of the page
+  sky: ['#d3d8d9', '#c3cacd', '#b1bac0', '#9fabb4', '#8e9ca8', '#7f8e9c', '#728292', '#677789'],
+  haze: '#c9d0d3',                         // the misty colour far-away things fade into
+  sunCore: '#f6f4ec', sunEdge: '#e4e6e2',  // the sun, mostly hidden behind clouds
+  // the sea surface seen in perspective, from right in front of you to the horizon
+  sea: ['#35626e', '#3f6e79', '#4b7b85', '#5b8890', '#6e979e', '#84a7ac', '#9bb7ba', '#b2c5c7', '#c6d2d3'],
+  glare: '#e6ebe8', foam: '#e9eeee',
+  // under water, from just below the surface down to the deepest dark
+  water: ['#4a8790', '#3f7887', '#35677d', '#2c5670', '#254762', '#1f3a53',
+          '#1a2e44', '#152436', '#111b2b', '#0d1321', '#090c17', '#06070f'],
+  rays: ['#9cc9c6', '#74aeb0'],            // the two light-ray colours, brightest first
+  bubble: '#d2ecee',
+};
+const CLOUD_TONES = ['#eef0f1', '#d2d7db', '#b5bdc5', '#98a2ad', '#7f8a96', '#6a7582']; // lit → shadow
+const ROCK_TONES = ['#a39a90', '#8a8279', '#756e66', '#615b55', '#4b4743'];             // lit → shadow
+
+const TAU = Math.PI * 2;
+const canvas = document.getElementById('sea');
+const ctx = canvas.getContext('2d');
+const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+// Things near you (port, ship, sea life) are drawn on this second canvas first.
+// Then a "fog" of water colour is painted over it, stronger the deeper each row
+// is, so things fade into the water as you go down. Then it's copied over.
+const life = document.createElement('canvas');
+const lctx = life.getContext('2d');
+
+// ---------- Small helpers ----------
+
+const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
+const lerp = (a, b, k) => a + (b - a) * k;
+const mod = (a, n) => ((a % n) + n) % n;
+
+function hexToRgb(hex) {
+  const n = parseInt(hex.slice(1), 16);
+  return [n >> 16, (n >> 8) & 255, n & 255];
+}
+// Blend two colours: k = 0 gives a, k = 1 gives b
+function mix(a, b, k) {
+  const A = hexToRgb(a), B = hexToRgb(b);
+  return '#' + A.map((v, i) => Math.round(lerp(v, B[i], k)).toString(16).padStart(2, '0')).join('');
+}
+// Turns '#rrggbb' into one number in the byte order the canvas pixel buffer uses
+function pack(hex) {
+  const [r, g, b] = hexToRgb(hex);
+  return ((255 << 24) | (b << 16) | (g << 8) | r) >>> 0;
+}
+// Seeded random numbers, so the scene looks the same on every visit
+function seeded(seed) {
+  return function () {
+    seed |= 0; seed = (seed + 0x6d2b79f5) | 0;
+    let x = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+    x = (x + Math.imul(x ^ (x >>> 7), 61 | x)) ^ x;
+    return ((x ^ (x >>> 14)) >>> 0) / 4294967296;
+  };
+}
+function hash(x, y, k) {
+  let h = (Math.imul(x, 374761393) + Math.imul(y, 668265263) + Math.imul(k, 1442695041)) | 0;
+  h = Math.imul(h ^ (h >>> 13), 1274126177);
+  return (h ^ (h >>> 16)) >>> 0;
+}
+
+// Ordered dithering: fakes smooth gradients with only a few colours
+const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map(v => (v + 0.5) / 16);
+const dither = (k, x, y) => (k - Math.floor(k) > BAYER[((y & 3) << 2) | (x & 3)] ? Math.floor(k) + 1 : Math.floor(k));
+
+const padLast = list => [...list, list[list.length - 1]];
+const SKY = padLast(COLORS.sky).map(pack);
+const SEA = padLast(COLORS.sea).map(pack);
+const WATER = padLast([...COLORS.rays, ...COLORS.water]).map(pack);
+const WATER_FIRST = COLORS.rays.length;          // index of the first "real" water colour
+const WATER_LAST = WATER.length - 2;
+const SUN_CORE = pack(COLORS.sunCore), SUN_EDGE = pack(COLORS.sunEdge);
+const FOAM = pack(COLORS.foam), GLARE = pack(COLORS.glare);
+
+// Depth (0 = surface, 1 = floor) → position in the water palette. The power
+// makes the light fade quickly near the top, then slowly in the deep.
+const waterIndex = f => WATER_FIRST + Math.pow(clamp(f, 0, 1), 0.7) * (WATER_LAST - WATER_FIRST);
+
+// The fog that's painted over things under water, one entry per depth step
+const FOG_STEPS = 256, FOG_MAX_F = 1.2;
+const FOG = [];
+for (let i = 0; i < FOG_STEPS; i++) {
+  const f = (i / (FOG_STEPS - 1)) * FOG_MAX_F;
+  const k = waterIndex(f) - WATER_FIRST, k0 = Math.floor(k);
+  const c = mix(COLORS.water[k0], COLORS.water[Math.min(k0 + 1, COLORS.water.length - 1)], k - k0);
+  FOG.push({ color: c, alpha: 0.16 + 0.62 * (1 - Math.exp(-f * 4)) });
+}
+const fogAt = f => FOG[clamp(Math.round((f / FOG_MAX_F) * (FOG_STEPS - 1)), 0, FOG_STEPS - 1)];
+
+// A small canvas with something painted on it
+function makeCanvas(w, h, paint) {
+  const c = document.createElement('canvas');
+  c.width = w; c.height = h;
+  paint(c.getContext('2d'));
+  return c;
+}
+// ...plus a mirrored copy, for swimming / sailing left
+function canvasSprite(w, h, paint) {
+  return {
+    w, h,
+    base: makeCanvas(w, h, paint),
+    flip: makeCanvas(w, h, g => { g.translate(w, 0); g.scale(-1, 1); paint(g); }),
+  };
+}
+// A one-pixel line
+function line(g, x0, y0, x1, y1) {
+  const n = Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0)) | 0;
+  for (let i = 0; i <= n; i++) {
+    const k = n ? i / n : 0;
+    g.fillRect(Math.round(lerp(x0, x1, k)), Math.round(lerp(y0, y1, k)), 1, 1);
+  }
+}
+
+// =====================================================
+//  Sea creature sprites
+//  Each sprite is a little picture made of letters. Every
+//  letter is a colour from its palette, '.' is see-through.
+//  Letters listed in "glow" light themselves up: they are
+//  drawn after the fog, so they shine in the dark.
+//  All sprites face RIGHT; they get flipped to swim left.
+// =====================================================
+
+const SPRITE_ART = {
+  minnow: {
+    pal: { t: '#7d93a8', b: '#a9bfd0', l: '#e8f0f4', e: '#1c2430' },
+    rows: [
+      't..bbbb..',
+      'ttbbbbbeb',
+      'ttlllllll',
+      't..llll..',
+    ],
+  },
+  reef: {
+    pal: { o: '#f0a04a', w: '#f4f5f2', d: '#b4523a', e: '#1c2430' },
+    rows: [
+      '....dd.....',
+      'd..oowoo...',
+      'dd.oowoooo.',
+      'ddoooowooeo',
+      'ddoooowoooo',
+      'd..oowoooo.',
+      '....dwd....',
+    ],
+  },
+  turtle: {
+    pal: { s: '#3f6a3a', S: '#7aa05a', h: '#a8c87a', e: '#1c2430' },
+    rows: [
+      '.....sssss.......',
+      '...ssSSsSSss.....',
+      '..sSSsSSsSSss.hh.',
+      '..ssSSsSSsSSsshhe',
+      '.hsssssssssssshhh',
+      'hh.hh......hh....',
+      'h...hh......hh...',
+    ],
+  },
+  shark: {
+    pal: { d: '#4a5a6a', b: '#6a7a8a', l: '#c8d0d8', g: '#3a4856', e: '#0c1016' },
+    rows: [
+      '...........d..............',
+      '..........dd..............',
+      'd........ddd..............',
+      'dd.....bbbbbbbbbbbb.......',
+      '.dd.bbbbbbbbbbbbbbbbbbb...',
+      '..dbbbbbbbbbbbbbbgbgbebbb.',
+      '.ddlllllllllllllllllllllll',
+      'dd....ll.......llllllll...',
+      'd.....l.........l.........',
+    ],
+  },
+  squid: {
+    pal: { m: '#c2566a', M: '#e88a8a', t: '#a3445a', f: '#e07080', e: '#1c2430' },
+    rows: [
+      '...............fff....',
+      '.......mmmmmmmmmmffff.',
+      't.tt..tmMmmMmmMmmmmmm.',
+      '.t..ttemmmmmmmmmmmmmmm',
+      't.tt..tmMmmMmmMmmmmmm.',
+      '.......mmmmmmmmmmffff.',
+      '...............fff....',
+    ],
+  },
+  jellyPink: {
+    pal: { p: '#e88aa8', P: '#ffc0d0', w: '#fff4e0' },
+    rows: [
+      '..ppppp..',
+      '.pPPPPPp.',
+      'pPPwPPPPp',
+      'pPPPPPPPp',
+      'ppppppppp',
+      'p.p.p.p.p',
+    ],
+  },
+  jellyGlow: {
+    pal: { p: '#8443c2', P: '#b27ae6', w: '#caf6ff' },
+    glow: 'pPw',
+    rows: [
+      '..ppppp..',
+      '.pPPPPPp.',
+      'pPPwPPPPp',
+      'pPPPPPPPp',
+      'ppppppppp',
+      'p.p.p.p.p',
+    ],
+  },
+  lantern: {
+    pal: { d: '#2a2a4a', t: '#1e1e38', e: '#caa3ff', '*': '#7ff0ff' },
+    glow: '*e',
+    rows: [
+      't..dddd.',
+      'ttd*d*de',
+      't..dddd.',
+    ],
+  },
+  angler: {
+    pal: { d: '#2a1a3a', D: '#3d2850', w: '#e8e0f0', E: '#c8ff9a' },
+    glow: 'E',
+    rows: [
+      '......dddddd........',
+      '...ddddDDDDDdd......',
+      '..dDDDDDDDDDDDdd....',
+      'ddDDDDDDDDDDDDDDd...',
+      'ddDDDDDDDDDDDDEDDd..',
+      'ddDDDDDDDDDDDDDDDDdd',
+      'ddDDDDDDDDDDDDwDwDwd',
+      '.dDDDDDDDDDDDd......',
+      'ddDDDDDDDDDDDDwDwDwd',
+      'ddDDDDDDDDDDDDDDDDd.',
+      '..ddDDDDDDDDDDDDdd..',
+      '....dd.....ddd......',
+    ],
+  },
+  dumbo: {
+    pal: { o: '#e88aa8', O: '#ffc0d0', k: '#1c2430' },
+    rows: [
+      '...oooo...',
+      'O.oooooo.O',
+      'OOokookoOO',
+      '.oooooooo.',
+      '.o.o..o.o.',
+      'o..o..o..o',
+    ],
+  },
+  crab: {
+    pal: { c: '#e0622b', r: '#a3332f', e: '#1c2430' },
+    rows: [
+      'cc.......cc',
+      '.c..e.e..c.',
+      '..rrrrrrr..',
+      '.rrrrrrrrr.',
+      'r.r.r.r.r.r',
+    ],
+  },
+  chest: {
+    pal: { b: '#6a3a2a', B: '#9a5a3a', g: '#ffd08a', k: '#2a1a1a' },
+    glow: 'g',
+    rows: [
+      '..g..g.g..',
+      '.bbbbbbbb.',
+      'bBBBBBBBBb',
+      'bbbbggbbbb',
+      'bBBBkkBBBb',
+      'bBBBBBBBBb',
+      'bbbbbbbbbb',
+    ],
+  },
+};
+
+function makeSprite({ pal, rows, glow = '' }) {
+  const w = Math.max(...rows.map(r => r.length)), h = rows.length;
+  const paint = wantGlow => g => {
+    rows.forEach((row, y) => [...row].forEach((ch, x) => {
+      if (!pal[ch] || glow.includes(ch) !== wantGlow) return;
+      g.fillStyle = pal[ch];
+      g.fillRect(x, y, 1, 1);
+    }));
+  };
+  const spr = canvasSprite(w, h, paint(false));
+  if (glow) spr.glow = canvasSprite(w, h, paint(true));
+  return spr;
+}
+
+// A humpback whale, drawn from a body-shape formula instead of letters (it's big)
+function makeWhale() {
+  const L = 60, cy = 9;
+  return canvasSprite(L, 22, g => {
+    for (let x = 0; x < L; x++) {
+      const u = x / (L - 1);
+      if (u < 0.15) {                         // tail flukes: a fork
+        const k = (0.15 - u) / 0.15;
+        const spread = Math.round(k * 6);
+        g.fillStyle = '#26345e';
+        g.fillRect(x, cy - 1 - spread, 1, 2);
+        g.fillRect(x, cy + spread, 1, 2);
+        if (k < 0.3) g.fillRect(x, cy - 1 - spread, 1, spread * 2 + 3);
+        continue;
+      }
+      const v = (u - 0.15) / 0.85;
+      const r = Math.max(1.5, 8 * Math.pow(Math.sin(Math.PI * Math.min(0.9, Math.pow(v, 1.6))), 0.7));
+      const top = Math.round(cy - r * 0.85), bottom = Math.round(cy + r);
+      g.fillStyle = '#26345e'; g.fillRect(x, top, 1, bottom - top + 1);
+      g.fillStyle = '#3a4c80'; g.fillRect(x, top, 1, 1);
+      if (v > 0.55) {                         // throat grooves
+        g.fillStyle = '#6f7fb0';
+        for (let y = Math.round(cy + r * 0.35); y <= bottom; y += 2) g.fillRect(x, y, 1, 1);
+      }
+    }
+    g.fillStyle = '#0b0420'; g.fillRect(Math.round(L * 0.86), cy + 1, 1, 1);         // eye
+    g.fillStyle = '#3a4c80';                                                          // long flipper
+    for (let i = 0; i < 13; i++) g.fillRect(Math.round(L * 0.72) - i, cy + 4 + Math.round(i * 0.6), 2, 1);
+  });
+}
+
+// =====================================================
+//  The trawler: a grey steel fishing ship, drawn in code.
+//  It's drawn facing right here, then flipped to face left.
+//  Its waterline is at row 40.
+// =====================================================
+
+const SHIP_W = 84, SHIP_H = 48, SHIP_WATERLINE = 40;
+const shipTop = x => Math.round(x > 58 ? 28 - (x - 58) * 0.32 : 28);                       // top of the bulwark
+const shipBottom = x => (x < 8 ? 38 + x : x > 64 ? Math.round(46 - (x - 64) * 1.25) : 46);  // keel line
+
+function makeShip() {
+  return canvasSprite(SHIP_W, SHIP_H, g => {
+    const px = (c, x, y, w = 1, h = 1) => { g.fillStyle = c; g.fillRect(x, y, w, h); };
+
+    // rigging wires, behind everything
+    g.fillStyle = '#8e979f';
+    line(g, 54, 1, 81, shipTop(81) - 3);
+    line(g, 54, 1, 6, 4);
+
+    // A-frame gantry at the stern (the trawl wires run over it)
+    for (const [x0, x1] of [[1, 5], [11, 7]]) {
+      g.fillStyle = '#c8642a'; line(g, x0, 29, x1, 5);
+      g.fillStyle = '#9c4c22'; line(g, x0 + 1, 29, x1 + 1, 5);
+    }
+    px('#c8642a', 3, 15, 8, 1);
+    px('#c8642a', 4, 3, 6, 2); px('#e08a4a', 4, 3, 6, 1); px('#3a3f45', 6, 5, 2, 2);
+
+    // net drum, wound full of green net
+    for (let y = -5; y <= 5; y++) for (let x = -5; x <= 5; x++) {
+      const d = Math.sqrt(x * x + y * y);
+      if (d > 5.3) continue;
+      px(d > 4.2 || d < 1.5 ? '#3a4048' : (x + y) & 1 ? '#5b7f62' : '#4a6a52', 16 + x, 23 + y);
+    }
+    px('#3a4048', 13, 27, 1, 2); px('#3a4048', 19, 27, 1, 2);
+
+    // a deckhand in orange oilskins
+    px('#f2f2f2', 23, 20, 2, 1); px('#e3b48f', 23, 21, 2, 2); px('#e07a3a', 23, 23, 2, 5); px('#c0602a', 23, 23, 1, 5);
+
+    // trawl winch
+    px('#3c434b', 27, 23, 8, 6); px('#55606b', 28, 24, 3, 3); px('#55606b', 32, 24, 2, 3); px('#8f969c', 28, 25, 3, 1);
+
+    // funnel with an orange band
+    px('#8a939c', 35, 9, 5, 20); px('#a7afb7', 39, 9, 1, 20); px('#24282d', 35, 9, 5, 1); px('#d8743a', 35, 11, 5, 2);
+
+    // deckhouse
+    px('#b7bec5', 40, 18, 23, 11); px('#d3d8dc', 62, 18, 1, 11); px('#98a0a8', 40, 18, 1, 11);
+    px('#6d757d', 43, 21, 3, 7); px('#c9cfd4', 45, 24, 1, 1);
+    for (const wx of [49, 54]) { px('#7f8890', wx, 21, 3, 3); px('#2c343d', wx + 1, 22, 1, 1); }
+    px('#e07a3a', 58, 20, 3, 3); px('#f0f0f0', 59, 20, 1, 1); px('#f0f0f0', 59, 22, 1, 1); px('#b7bec5', 59, 21, 1, 1);
+
+    // bridge (wheelhouse) with a band of windows
+    px('#c8ced4', 45, 10, 19, 8); px('#e0e4e8', 63, 10, 1, 8);
+    px('#26303a', 47, 12, 16, 3);
+    for (let x = 47; x < 63; x += 4) { px('#c8ced4', x, 12, 1, 3); px('#7d93a8', x + 1, 12, 1, 1); }
+    px('#e3e7ea', 44, 9, 21, 1);
+
+    // mast (the radar on it spins, that part is drawn live)
+    px('#3d444c', 54, 1, 1, 8); px('#3d444c', 50, 3, 9, 1);
+
+    // railing on the raised bow
+    for (let x = 62; x < 82; x++) {
+      px('#9aa3ad', x, shipTop(x) - 3);
+      if (x % 3 === 0) px('#9aa3ad', x, shipTop(x) - 2, 1, 2);
+    }
+
+    // the steel hull: light capping, grey plating, black boot-top stripe, dark red below the waterline
+    for (let x = 0; x < SHIP_W; x++) {
+      const top = shipTop(x), bottom = shipBottom(x);
+      for (let y = top; y <= bottom; y++) {
+        let c;
+        if (y === top) c = '#aab2ba';
+        else if (y <= top + 2) c = '#707a85';
+        else if (y === 39 || y === 40) c = '#23272c';
+        else if (y > 40) c = y > 43 ? '#542628' : '#6a2f2c';
+        else c = y - top > 6 && (x + y) & 1 ? '#4f5964' : '#5a6571';
+        px(c, x, y);
+      }
+    }
+    // welded plate seams
+    for (let x = 1; x < SHIP_W - 1; x++) if (shipTop(x) + 3 < 34 && shipBottom(x) > 34) px('#4c5661', x, 34);
+    for (let x = 11; x < 78; x += 11) for (let y = shipTop(x) + 3; y < 39 && y <= shipBottom(x); y++) px('#4c5661', x, y);
+    // rust running down from the scuppers
+    for (const rx of [21, 36, 52, 69]) {
+      const top = shipTop(rx);
+      px('#2a2f35', rx, top + 3);
+      for (let i = 0; i < 4 + (rx % 4); i++) px(i % 2 ? '#7a4e36' : '#8f5c3c', rx, top + 4 + i);
+    }
+    // buoys hung over the side, the anchor, and white draft marks on the bow
+    for (const bx of [26, 31]) { px('#e07a3a', bx, 28, 2, 3); px('#f2a46a', bx, 28, 1, 1); }
+    const at = shipTop(76);
+    px('#2a2f35', 76, at + 3, 2, 2); px('#3a3f45', 76, at + 5, 1, 3); px('#3a3f45', 75, at + 7, 3, 1);
+    for (let y = 31; y < 39; y += 2) px('#e9eeee', Math.floor(64 + (46 - y) / 1.25) - 3, y);
+  });
+}
+
+const SPR = {};
+for (const [name, art] of Object.entries(SPRITE_ART)) SPR[name] = makeSprite(art);
+SPR.whale = makeWhale();
+SPR.ship = makeShip();
+
+// =====================================================
+//  What lives where
+//  f = depth range (0 = surface, 1 = floor), speed in art pixels per second.
+//  count is for a ~420 pixel wide screen; wider screens get more.
+// =====================================================
+
+const SPAWNS = [
+  // Sunlit zone
+  { kind: 'school', sprite: 'minnow', count: 3, size: [7, 12], f: [0.03, 0.15], speed: [10, 16] },
+  { kind: 'fish',   sprite: 'reef',   count: 4, f: [0.04, 0.17], speed: [5, 9] },
+  { kind: 'fish',   sprite: 'turtle', count: 1, f: [0.07, 0.13], speed: [4, 5], fixed: true },
+  // Twilight zone
+  { kind: 'whale',  count: 1, f: [0.27, 0.29], speed: [3, 4], far: true, fixed: true },
+  { kind: 'fish',   sprite: 'shark',  count: 2, f: [0.2, 0.32], speed: [8, 12] },
+  { kind: 'jelly',  sprite: 'jellyPink', count: 5, f: [0.19, 0.4], speed: [1, 2] },
+  { kind: 'fish',   sprite: 'squid',  count: 3, f: [0.28, 0.41], speed: [5, 9] },
+  { kind: 'school', sprite: 'minnow', count: 1, size: [10, 14], f: [0.2, 0.26], speed: [12, 15] },
+  // Midnight zone
+  { kind: 'school', sprite: 'lantern', count: 3, size: [6, 10], f: [0.44, 0.74], speed: [6, 10] },
+  { kind: 'jelly',  sprite: 'jellyGlow', count: 5, f: [0.44, 0.77], speed: [1, 2] },
+  { kind: 'angler', sprite: 'angler', count: 2, f: [0.5, 0.76], speed: [2, 4] },
+  { kind: 'giantSquid', sprite: 'squid', count: 1, f: [0.6, 0.62], speed: [3, 4], far: true, fixed: true },
+  // The abyss
+  { kind: 'angler', sprite: 'angler', count: 1, f: [0.85, 0.93], speed: [2, 3], fixed: true },
+  { kind: 'fish',   sprite: 'dumbo',  count: 2, f: [0.82, 0.94], speed: [2, 3] },
+  { kind: 'jelly',  sprite: 'jellyGlow', count: 2, f: [0.8, 0.9], speed: [1, 2] },
+];
+
+// =====================================================
+//  World state (rebuilt whenever the window size changes)
+// =====================================================
+
+let W = 0, H = 0;       // canvas size in art pixels
+let S = 0;              // world y of the sea surface right in front of you
+let HZ = 0;             // world y of the horizon (before any parallax)
+let maxCam = 1;         // how far the camera can scroll
+let waterDepth = 1;     // world pixels from the surface to "depth 1"
+let floorY = 0;         // roughly where the sea floor starts
+let camF = 0, cam = 0, camVel = 0, t = 0;
+let mouseX = 0, lookX = 0;
+let backdrop, pixels, waveY, rays;
+let creatures = [], farCreatures = [], cloudLayers = [], lands = [], mists = [];
+let snow = [], sparks = [], bubbles = [], smoke = [], kelp = [];
+let floorTop, floor = {}, port = {}, ship = {}, sun = {};
+const later = [];       // drawing that has to happen after the fog (glowing bits)
+const PADX = LOOK + 3;  // far layers are drawn a bit wider than the screen, so mouse-sliding never shows an edge
+
+const depthOf = wy => (wy - S) / waterDepth;
+const waveAt = x => Math.round(Math.sin(x * 0.07 + t * 1.6) * 1.2 + Math.sin(x * 0.023 - t * 0.9) * 1.5);
+// Screen y where something at distance z meets the water, and how far it slides sideways
+const zBase = z => S - z * (S - HZ) - camF * (1 - z * (1 - HORIZON_PARALLAX));
+const zShift = z => Math.round(lookX * LOOK * z);
+
+function resize() {
+  W = Math.ceil(window.innerWidth / PIXEL);
+  H = Math.ceil(window.innerHeight / PIXEL);
+  for (const c of [canvas, life]) { c.width = W; c.height = H; }
+  canvas.style.width = W * PIXEL + 'px';
+  canvas.style.height = H * PIXEL + 'px';
+  ctx.imageSmoothingEnabled = false;
+  lctx.imageSmoothingEnabled = false;
+
+  S = Math.round(H * 0.7);
+  HZ = S - Math.round(clamp(H * 0.12, 16, 40));
+  const docH = document.documentElement.scrollHeight;
+  maxCam = Math.max(1, (docH - window.innerHeight) / PIXEL);
+  waterDepth = Math.max(1, maxCam + H / 2 - S);   // depth 1 = screen centre at the very bottom
+  floorY = Math.round(maxCam + H - 6);
+
+  backdrop = ctx.createImageData(W, H);
+  pixels = new Uint32Array(backdrop.data.buffer);
+  waveY = new Int32Array(W);
+  rays = new Float32Array(W + H + 2);
+
+  buildWorld();
+  buildGauge();
+  camF = window.scrollY / PIXEL;
+}
+
+function buildWorld() {
+  const rnd = seeded(1234);
+  const pick = ([a, b]) => lerp(a, b, rnd());
+  const widthScale = W / 420;
+
+  // ---- Sea life ----
+  creatures = []; farCreatures = [];
+  for (const sp of SPAWNS) {
+    const n = sp.fixed ? sp.count : Math.max(1, Math.round(sp.count * widthScale));
+    for (let i = 0; i < n; i++) {
+      const c = {
+        sp, kind: sp.kind, spr: SPR[sp.kind === 'whale' ? 'whale' : sp.sprite],
+        x: rnd() * W, home: S + pick(sp.f) * waterDepth,
+        dir: rnd() < 0.5 ? -1 : 1, speed: pick(sp.speed),
+        phase: rnd() * TAU, bobF: 0.6 + rnd() * 0.8, bobA: 1 + rnd() * 2,
+        scale: sp.kind === 'giantSquid' ? 3 : 1,
+      };
+      if (sp.kind === 'school') {
+        const size = Math.round(pick(sp.size));
+        c.members = Array.from({ length: size }, () => ({
+          dx: Math.round((rnd() - 0.5) * size * 3.2), dy: Math.round((rnd() - 0.5) * size * 1.4), ph: rnd() * TAU,
+        }));
+      }
+      c.margin = c.spr.w * c.scale + (c.members ? c.members.length * 2 : 0) + 30;
+      (sp.far ? farCreatures : creatures).push(c);
+    }
+  }
+
+  // ---- The port, the cliff behind it, and the ship ----
+  port.w = Math.round(clamp(W * 0.22, 36, 150));        // concrete quay width
+  port.pier = Math.round(clamp(W * 0.07, 8, 30));       // little jetty with the harbour light
+  port.top = S - 6;                                      // quay surface
+  port.cliffW = Math.round(clamp(W * 0.36, 50, 240));
+  port.cliffH = Math.round(clamp(H * 0.4, 46, 110));
+  // the ship sits out in the bay, but always fully on screen
+  ship.x = Math.max(port.w + port.pier + 4, Math.min(Math.round(W * 0.4), W - SHIP_W + 4));
+  ship.y = S - SHIP_WATERLINE;
+
+  // Rocks under the water at the foot of the quay, sloping away into the deep
+  port.rubble = [];
+  port.cliffBottom = [];
+  const rubbleW = port.w + 28, rubbleDepth = Math.max(80, waterDepth * 0.14);
+  for (let x = 0; x < rubbleW; x++) {
+    port.rubble.push(S + 44 + Math.round(Math.max(0, x - port.w) * 1.2 + Math.sin(x * 0.9) * 1.5 + Math.sin(x * 0.31) * 2));
+    const k = 1 - x / rubbleW;
+    port.cliffBottom.push(Math.round(S + 50 + rubbleDepth * Math.pow(k, 1.4) + Math.sin(x * 0.5) * 3 + Math.sin(x * 0.17) * 4));
+  }
+  kelp = [];
+  for (let x = port.w + 2; x < port.w + 26; x += 3 + Math.floor(rnd() * 3)) {
+    const base = port.rubble[x] ?? S + 70;
+    kelp.push({ x, base, h: Math.round(lerp(22, base - S - 6, rnd())), ph: rnd() * TAU });
+  }
+
+  // ---- The sky ----
+  sun = { x: Math.round(W * 0.74), y: Math.round(HZ * 0.12), r: Math.round(clamp(H * 0.028, 5, 10)) };   // hidden behind the cloud ceiling
+  const cloudSet = (n, opts) => Array.from({ length: n }, (_, i) => {
+    const w = Math.round(pick(opts.w)), h = Math.round(pick(opts.h));
+    return {
+      spr: makeCloud(rnd, w, h, opts.haze, opts.stretch || 1),
+      x: opts.even ? (i / n) * (W + 260) - 130 + rnd() * 20 : rnd() * (W + 260) - 130,
+      y: Math.round(pick(opts.y) * HZ),
+    };
+  });
+  cloudLayers = [
+    // far, flat streaks low over the horizon
+    { p: 0.58, look: 1.0, drift: 0.6,
+      items: cloudSet(Math.ceil(W / 50), { w: [40, 110], h: [4, 7], y: [0.6, 0.88], haze: 0.55, stretch: 3 }) },
+    // middle-distance puffs
+    { p: 0.5, look: 1.05, drift: 1.4,
+      items: cloudSet(Math.ceil(W / 60), { w: [30, 70], h: [10, 18], y: [0.3, 0.58], haze: 0.3 }) },
+    // the thick grey ceiling overhead
+    { p: SKY_PARALLAX, look: 1.1, drift: 2.4,
+      items: cloudSet(Math.ceil((W + 260) / 45), { w: [50, 110], h: [16, 30], y: [-0.1, 0.22], haze: 0, even: true }) },
+  ];
+
+  // ---- Land at different distances (far to near) ----
+  lands = [makeMountains(), makeHeadland()];
+  if (W >= 240) lands.push(makeSeaStack());
+  lands.push(makeCliff(rnd));
+  mists = Array.from({ length: Math.max(2, Math.round(W / 140)) }, () => {
+    const w = 40 + Math.floor(rnd() * 50), h = 6 + Math.floor(rnd() * 4);
+    return { img: makeMist(w, h), x: rnd() * (W + w) - w, speed: 1 + rnd() * 1.5 };
+  });
+
+  // ---- Sea floor ----
+  floorTop = new Int32Array(W);
+  for (let x = 0; x < W; x++) {
+    floorTop[x] = floorY - Math.round(16 + Math.sin(x * 0.03) * 6 + Math.sin(x * 0.09 + 1) * 3 + Math.sin(x * 0.21) * 1.2);
+  }
+  const fx = k => clamp(Math.round(W * k), 0, W - 1);
+  floor.wreckX = W > 260 ? fx(0.03) : -999;
+  floor.chestX = fx(0.36);
+  floor.ventX = fx(0.7);
+  floor.worms = Array.from({ length: 7 }, () => ({
+    x: floor.ventX + Math.round((rnd() < 0.5 ? -1 : 1) * (5 + rnd() * 10)), h: 5 + Math.floor(rnd() * 8), ph: rnd() * TAU,
+  }));
+  floor.anemones = Array.from({ length: Math.max(4, Math.round(W / 60)) }, () => ({
+    x: Math.floor(rnd() * W), color: rnd() < 0.5 ? '#7ff0ff' : '#ff8ad8', ph: rnd() * TAU,
+  }));
+  floor.rocks = Array.from({ length: Math.max(4, Math.round(W / 50)) }, () => ({
+    x: Math.floor(rnd() * W), w: 4 + Math.floor(rnd() * 8), h: 2 + Math.floor(rnd() * 4),
+  }));
+  floor.pebbles = Array.from({ length: W }, () => ({
+    x: Math.floor(rnd() * W), dy: 1 + Math.floor(rnd() * 14), c: rnd() < 0.5 ? '#4a3c5e' : '#2c2238',
+  }));
+  floor.crabs = Array.from({ length: 2 }, () => ({ x: rnd() * W, dir: rnd() < 0.5 ? -1 : 1, ph: rnd() * TAU }));
+
+  // ---- Floating specks: plankton / marine snow, and glowing sparks in the deep ----
+  snow = Array.from({ length: Math.round((W * H) / 700) }, () => ({
+    x: rnd() * W, y: rnd() * H, par: 0.55 + rnd() * 0.9, fall: 1 + rnd() * 3, ph: rnd() * TAU,
+    size: rnd() < 0.15 ? 2 : 1, a: 0.4 + rnd() * 0.6,
+  }));
+  sparks = Array.from({ length: Math.round((W * H) / 2500) }, () => ({
+    x: rnd() * W, y: rnd() * H, par: 0.6 + rnd() * 0.7, ph: rnd() * TAU, sp: 0.6 + rnd() * 1.6,
+    color: rnd() < 0.6 ? '#7ff0ff' : '#caa3ff',
+  }));
+  bubbles = [];
+  smoke = [];
+}
+
+// =====================================================
+//  Clouds, land and mist (made once, when the size changes)
+// =====================================================
+
+// A puffy cloud, lit from the upper right, with a flat grey underside.
+// haze (0..1) fades it toward the horizon colour for far-away clouds.
+function makeCloud(rnd, w, h, haze, stretch) {
+  const tones = CLOUD_TONES.map(c => mix(c, COLORS.haze, haze));
+  const n = Math.max(3, Math.round(w / (10 * stretch)));
+  const blobs = [];
+  for (let i = 0; i < n; i++) {
+    const u = (i + 0.2 + rnd() * 0.6) / n;
+    const r = h * (0.32 + rnd() * 0.3) * (1 - Math.abs(u - 0.5) * 0.8);
+    blobs.push({ x: u * w, y: h - 1 - r * 0.8 - rnd() * h * 0.1, r });
+  }
+  const inside = (x, y) => y >= 0 && y < h - 1 && x >= 0 && x < w &&
+    blobs.some(b => ((x - b.x) / stretch) ** 2 + ((y - b.y) * 1.1) ** 2 < b.r * b.r);
+  return canvasSprite(w, h, g => {
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        if (!inside(x, y)) continue;
+        let v = -9;
+        for (const b of blobs) {
+          const dx = (x - b.x) / stretch, dy = (y - b.y) * 1.1;
+          if (dx * dx + dy * dy < b.r * b.r) v = Math.max(v, (-dy * 0.9 + dx * 0.35) / b.r);
+        }
+        let k = 2.3 - v * 2.2 + (y / h) * 1.2;
+        if (!inside(x + 1, y - 1) || !inside(x, y - 1)) k = Math.min(k, 0.6);   // bright rim
+        if (!inside(x, y + 1)) k = Math.max(k, 4.2);                           // dark underside
+        g.fillStyle = tones[Math.min(5, dither(clamp(k, 0, 5), x, y))];
+        g.fillRect(x, y, 1, 1);
+      }
+    }
+  }).base;
+}
+
+// Low, soft mist: dithered pixels, thickest in the middle
+function makeMist(w, h) {
+  return makeCanvas(w, h, g => {
+    g.fillStyle = '#e2e6e8';
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        const dx = (x - w / 2) / (w / 2), dy = (y - h / 2) / (h / 2);
+        const density = (1 - dx * dx - dy * dy) * 0.9;
+        if (density > BAYER[((y & 3) << 2) | (x & 3)]) g.fillRect(x, y, 1, 1);
+      }
+    }
+  });
+}
+
+// Builds a piece of land from a height for every column. colorAt(x, y, hy, depthBelowTop, i)
+// returns a colour (or null for see-through). Returns a "land layer" for drawLand().
+function makeLand({ x0, heights, z, extraTop = 0, colorAt, decorate, reflect = true, foam = COLORS.foam }) {
+  const w = heights.length, h = Math.max(...heights) + extraTop + 1;
+  const base = h - 1;
+  const img = makeCanvas(w, h, g => {
+    for (let i = 0; i < w; i++) {
+      const top = base - heights[i] + 1;
+      for (let y = top; y <= base; y++) {
+        const c = colorAt(x0 + i, y, base - y, y - top, i);
+        if (!c) continue;
+        g.fillStyle = c;
+        g.fillRect(i, y, 1, 1);
+      }
+    }
+    if (decorate) decorate(g, i => base - heights[i] + 1);
+  });
+  const feet = [];
+  for (let i = 0; i < w; i++) if (heights[i] > 0) feet.push(i);
+  return { img, x0, z, reflect, foam, feet, id: Math.round(z * 100) };
+}
+
+// Far-off hills on the horizon, faded almost into the sky
+function makeMountains() {
+  const x0 = -PADX - 2, w = W + PADX * 2 + 4, hmax = Math.round(clamp(H * 0.13, 14, 34));
+  const heights = Array.from({ length: w }, (_, i) => {
+    const x = x0 + i, u = x / W;
+    const env = Math.pow(clamp(1 - Math.abs(u - 0.4) / 0.34, 0, 1), 0.6) + 0.3 * clamp(1 - Math.abs(u - 0.97) / 0.08, 0, 1);
+    return Math.max(0, Math.round(env * (hmax * 0.75 + Math.sin(x * 0.021 + 1) * hmax * 0.18 +
+      Math.sin(x * 0.057) * hmax * 0.1 + Math.sin(x * 0.13 + 2) * 1.2)));
+  });
+  return makeLand({
+    x0, heights, z: 1, reflect: false, foam: null,
+    colorAt: (x, y, hy, dt, i) => {
+      if (dt === 0) return '#b9c2ca';
+      const lit = (heights[i + 1] ?? 0) < heights[i];             // slope facing the light
+      const c = lit ? '#adb7c0' : '#a0abb5';
+      return hy < 5 && (hy + 1) / 6 < BAYER[((y & 3) << 2) | (x & 3)] ? '#bec7cd' : c;   // mist along the bottom
+    },
+  });
+}
+
+// A long green headland on the right with a tiny village and lighthouse
+function makeHeadland() {
+  const x0 = Math.round(W * 0.8), w = W - x0 + PADX + 4, hmax = Math.round(clamp(H * 0.1, 10, 28));
+  const heights = Array.from({ length: w }, (_, i) => {
+    const x = x0 + i, v = clamp((i / (W - x0)) / 0.45, 0, 1);
+    return Math.max(0, Math.round(hmax * (1 - (1 - v) ** 2) + Math.sin(x * 0.09) * 1.5 + Math.sin(x * 0.23) * 0.8));
+  });
+  return makeLand({
+    x0, heights, z: 0.78, extraTop: 6, foam: mix(COLORS.foam, COLORS.haze, 0.5),
+    colorAt: (x, y, hy, dt, i) => {
+      if (dt === 0) return '#97a39b';
+      if (hy < 3) return '#7d878f';                                  // rocky shore
+      if (hash(x, y, 5) % 5 === 0) return '#76837d';                  // trees
+      return (heights[i + 1] ?? 0) < heights[i] ? '#8e9b94' : '#84918b';
+    },
+    decorate: (g, topAt) => {
+      for (let k = 0; k < 5; k++) {                                   // little white houses
+        const i = Math.round(w * (0.3 + k * 0.09) + (k % 2) * 2);
+        if (i >= w) continue;
+        const y = topAt(i) + 1;
+        g.fillStyle = '#dde1e1'; g.fillRect(i, y, 2, 2);
+        g.fillStyle = '#6a737c'; g.fillRect(i, y - 1, 2, 1);
+      }
+      const li = 5, ly = topAt(li);                                    // tiny lighthouse at the tip
+      g.fillStyle = '#e8eaea'; g.fillRect(li, ly - 5, 1, 5);
+      g.fillStyle = '#b5524a'; g.fillRect(li, ly - 6, 1, 1);
+    },
+  });
+}
+
+// A rock pillar standing in the sea, with an arch worn through the bottom
+function makeSeaStack() {
+  const w = 26, cx = 12, hmax = Math.round(clamp(H * 0.14, 18, 36));
+  const x0 = Math.round(W * 0.72) - cx;
+  const shape = [];
+  for (let hy = 0; hy <= hmax; hy++) {
+    const half = 7 - hy * 0.08 + Math.sin(hy * 0.6) * 1.2;
+    shape.push({ l: cx - half, r: cx + half * 0.85 });
+  }
+  const heights = Array.from({ length: w }, (_, i) => {
+    let top = 0;
+    for (let hy = 0; hy <= hmax; hy++) if (i >= shape[hy].l && i <= shape[hy].r) top = hy + 1;
+    return top;
+  });
+  const tones = ROCK_TONES.map(c => mix(c, COLORS.haze, 0.35));
+  return makeLand({
+    x0, heights, z: 0.5,
+    colorAt: (x, y, hy, dt, i) => {
+      const row = shape[Math.min(hy, hmax)];
+      if (i < row.l || i > row.r) return null;
+      if (hy < 7 && ((i - cx) / 2.6) ** 2 + (hy / 7) ** 2 < 1) return null;    // the arch
+      if (dt < 2 && hy > hmax - 4) return dt === 0 ? '#9fb08f' : '#86977a';   // grassy top
+      let k = 1.8 + (i > row.r - 2.5 ? -1.2 : i < row.l + 2 ? 1.2 : 0) + (hy % 6 === 0 ? 0.8 : 0);
+      if (hy < 3) k += 1;
+      return tones[dither(clamp(k, 0, 4), i, y)];
+    },
+    decorate: g => {                                                  // sea birds resting on ledges
+      g.fillStyle = '#eef0f0';
+      for (const [bx, by] of [[cx + 3, 8], [cx - 2, 14], [cx + 4, 18]]) g.fillRect(bx, by, 1, 1);
+    },
+  });
+}
+
+// The big cliff behind the port: grass and a cottage on top, layered rock,
+// a sea cave at its foot, and a steep face dropping into the sea on the right.
+function makeCliff(rnd) {
+  const cw = port.cliffW, Hc = port.cliffH, x0 = -PADX - 2;
+  const faceStart = 0.66;
+  const tones = ROCK_TONES.map(c => mix(c, COLORS.haze, 0.12));
+  const heights = [];
+  for (let x = x0; x < cw + 16; x++) {
+    const u = x / cw;
+    const plateau = Hc - 8 + Math.sin(x * 0.045) * 3 + Math.sin(x * 0.13 + 1) * 1.2 + (1 - clamp(u, 0, 1)) * 8;
+    let h = plateau;
+    if (u > faceStart) {
+      const k = Math.min(1, (u - faceStart) / (1 - faceStart));
+      h = plateau * (1 - Math.pow(k, 2.4)) + Math.sin(x * 0.8) * 1.5 + Math.sin(x * 2.1);
+    }
+    const rocks = 4 + Math.sin(x * 1.3) * 2 - Math.max(0, x - cw) * 0.35;   // boulders at its foot
+    heights.push(Math.max(0, Math.round(u > 0.9 ? Math.max(h, rocks) : h)));
+  }
+  const caveX = Math.round(cw * 0.84);
+  return makeLand({
+    x0, heights, z: 0.28, extraTop: 14,
+    colorAt: (x, y, hy, dt, i) => {
+      const u = x / cw;
+      const drop = heights[i] - (heights[i + 1] ?? 0);
+      const grassy = u < faceStart + 0.1 && drop < 2;
+      if (grassy && dt < 3) return dt === 0 ? '#93ad6a' : (x + y) & 1 ? '#6f8c50' : '#5c7744';
+      if (!grassy && dt === 0 && u < 1) return tones[0];           // light catching the edge
+      if (Math.abs(x - caveX) < 5 && hy < 9 - ((x - caveX) ** 2) / 3) return '#2c2a29';  // sea cave
+      // tilted rock layers of uneven thickness
+      const s = hy + x * 0.12 + Math.sin(x * 0.07) * 4 + Math.sin(x * 0.019) * 6 + Math.sin(x * 0.31 + hy * 0.2) * 1.2;
+      const band = Math.floor(s / 10), row = s - band * 10;
+      const thick = 4 + (hash(band, 1, 9) % 6);                      // each layer has its own thickness
+      let k = 1.7 + Math.sin(x * 0.045 + 1.3) * 0.8 + Math.sin(x * 0.11 + band) * 0.4;   // big rounded buttresses
+      if (row > thick && row < thick + 1.2) k = 0.5;                 // a ledge catching the light...
+      else if (row >= thick + 1.2 && row < thick + 2.4) k += 1.1;    // ...with a shadow under it
+      if (u > faceStart) k -= 0.5;                                   // the face is turned toward the light
+      if (hy < 4) k += 1.2;                                          // dark wet rock at the waterline
+      const crack = hash(Math.floor(x / 2), band, 3) % 23 === 0 && (x & 1);
+      if (crack && row < thick) k = 3.8;                             // the odd crack
+      return tones[dither(clamp(k, 0, 4), x, y)];
+    },
+    decorate: (g, topAt) => {
+      const at = x => x - x0;                                        // world x → canvas x
+      // cottage
+      const cx = at(Math.round(cw * 0.28)), gy = topAt(cx + 6) + 1;
+      g.fillStyle = '#e6e3da'; g.fillRect(cx, gy - 7, 12, 7);
+      g.fillStyle = '#f4f2ec'; g.fillRect(cx + 11, gy - 7, 1, 7);
+      g.fillStyle = '#c9c5bb'; g.fillRect(cx, gy - 7, 1, 7);
+      g.fillStyle = '#4f5862'; g.fillRect(cx + 2, gy - 5, 2, 5);
+      g.fillStyle = '#3a4652'; g.fillRect(cx + 6, gy - 5, 2, 2); g.fillRect(cx + 9, gy - 5, 2, 2);
+      for (let j = 0; j < 6; j++) {
+        g.fillStyle = j === 5 ? '#76808a' : '#56606b';
+        g.fillRect(cx - 1 + j, gy - 8 - j, 14 - j * 2, 1);
+      }
+      g.fillStyle = '#7a6f66'; g.fillRect(cx + 9, gy - 13, 2, 4);
+      // fence posts along the path
+      g.fillStyle = '#6b5a4a';
+      for (let x = at(Math.round(cw * 0.42)); x < at(Math.round(cw * 0.6)); x += 3) {
+        const y = topAt(x);
+        g.fillRect(x, y - 2, 1, 2);
+        g.fillRect(x, y - 2, 3, 1);
+      }
+      // a wind-bent tree near the edge
+      const tx = at(Math.round(cw * 0.62)), ty = topAt(tx);
+      g.fillStyle = '#4a3a30';
+      g.fillRect(tx, ty - 2, 1, 2); g.fillRect(tx - 1, ty - 4, 1, 2);
+      for (let j = 0; j < 4; j++) {
+        g.fillStyle = j === 0 ? '#62824d' : '#4b6a3e';
+        g.fillRect(tx - 7 + j, ty - 8 + j, 8 - j, 1);
+      }
+      // bushes
+      g.fillStyle = '#56763f';
+      for (const k of [0.12, 0.5, 0.56]) { const bx = at(Math.round(cw * k)); g.fillRect(bx, topAt(bx) - 2, 3, 2); }
+    },
+  });
+}
+
+// =====================================================
+//  Updating (movement)
+// =====================================================
+
+function update(dt) {
+  for (const list of [creatures, farCreatures]) {
+    for (const c of list) {
+      c.x += c.dir * c.speed * dt;
+      const span = W + c.margin * 2;
+      if (c.x > W + c.margin) c.x -= span;
+      if (c.x < -c.margin) c.x += span;
+      if (Math.random() < dt * 0.015 && c.kind !== 'whale') c.dir *= -1;   // now and then, turn around
+    }
+  }
+  for (const layer of cloudLayers) {
+    for (const c of layer.items) {
+      c.x += layer.drift * dt;
+      if (c.x > W + 130) c.x -= W + 260 + c.spr.width;
+    }
+  }
+  for (const m of mists) {
+    m.x += m.speed * dt;
+    if (m.x > W + 10) m.x = -m.img.width - 10;
+  }
+  for (const crab of floor.crabs) {
+    crab.x += crab.dir * 3 * dt;
+    if (crab.x < 2 || crab.x > W - 14) crab.dir *= -1;
+  }
+
+  // The ship rides the waves; its funnel puffs smoke that the wind blows behind it
+  ship.y = S - SHIP_WATERLINE + waveAt(ship.x + 42);
+  if (S - cam > -60 && Math.random() < dt * 6) {
+    smoke.push({ x: ship.x + SHIP_W - 1 - 37 + Math.random() * 2, y: ship.y + 8, age: 0, life: 4 + Math.random() * 2 });
+  }
+  for (const s of smoke) {
+    s.age += dt;
+    s.x += (5 + s.age * 2.5) * dt;
+    s.y -= Math.max(0.5, 5 - s.age * 0.8) * dt;
+  }
+  smoke = smoke.filter(s => s.age < s.life);
+
+  // Bubbles drift up from below while you're underwater
+  const bottomWorld = cam + H;
+  if (bottomWorld > S + 10 && Math.random() < dt * 3) {
+    spawnBubble(Math.random() * W, bottomWorld + 4, 1 + Math.floor(Math.random() * 3));
+  }
+  // The hydrothermal vent puffs black smoke and bubbles
+  const ventMouth = floorTop[floor.ventX] - 23;
+  if (ventMouth - cam < H + 30 && ventMouth - cam > -60) {
+    if (Math.random() < dt * 12) bubbles.push({ smoke: true, x: floor.ventX + (Math.random() - 0.5) * 3, y: ventMouth, vy: 10 + Math.random() * 6, age: 0, life: 3 + Math.random() * 2, ph: Math.random() * TAU });
+    if (Math.random() < dt * 3) spawnBubble(floor.ventX, ventMouth, 1 + Math.floor(Math.random() * 2));
+  }
+  for (const b of bubbles) {
+    b.age += dt;
+    b.y -= b.vy * dt;
+    b.x += Math.sin(t * 3 + b.ph) * (b.smoke ? 0.15 : 0.25) + (b.smoke ? Math.sin(b.ph) * 0.05 : 0);
+  }
+  bubbles = bubbles.filter(b => b.age < b.life && b.y > S + 1 && b.y > cam - 20);
+}
+
+function spawnBubble(x, y, size) {
+  bubbles.push({ x, y, size, vy: 10 + size * 5 + Math.random() * 6, age: 0, life: 40, ph: Math.random() * TAU });
+}
+
+// =====================================================
+//  Drawing
+// =====================================================
+
+// Draw a rectangle at a WORLD y on the life layer
+function box(color, x, wy, w, h) { lctx.fillStyle = color; lctx.fillRect(x, wy - cam, w, h); }
+// Soft round light, built from a few stacked pixel discs, added on top ("lighter")
+function halo(x, y, r, color, alpha) {
+  ctx.globalCompositeOperation = 'lighter';
+  ctx.fillStyle = color;
+  for (const [rr, a] of [[r, 0.35], [r * 0.62, 0.6], [r * 0.3, 1]]) {
+    const R = Math.max(1, Math.round(rr));
+    ctx.globalAlpha = alpha * a;
+    for (let dy = -R; dy <= R; dy++) {
+      const hw = Math.round(Math.sqrt(R * R - dy * dy));
+      ctx.fillRect(x - hw, y + dy, hw * 2 + 1, 1);
+    }
+  }
+  ctx.globalAlpha = 1;
+  ctx.globalCompositeOperation = 'source-over';
+}
+// Draw a sprite on the life layer; its glowing pixels are queued for after the fog
+function drawSpr(spr, x, y, flip, scale = 1) {
+  lctx.drawImage(flip ? spr.flip : spr.base, x, y, spr.w * scale, spr.h * scale);
+  if (spr.glow) {
+    const img = flip ? spr.glow.flip : spr.glow.base;
+    later.push(() => ctx.drawImage(img, x, y, spr.w * scale, spr.h * scale));
+  }
+}
+
+// ---- The sky, the sea surface stretching to the horizon, and the water: pixel by pixel ----
+function drawBackdrop() {
+  const nearY = S - cam;                          // where the water in front of you is on screen
+  const hz = zBase(1);                            // where the horizon is on screen
+  const seaSpan = Math.max(1, nearY - hz);
+  const skyOff = camF * SKY_PARALLAX;
+  const sunX = Math.round(sun.x + lookX * LOOK * 1.1), sunY = Math.round(sun.y - skyOff);
+  const sunR = sun.r, glowR = sun.r + 6, rayLen = Math.max(20, HZ * 0.9);
+
+  for (let x = 0; x < W; x++) waveY[x] = S + waveAt(x);
+  for (let u = 0; u < rays.length; u++) {
+    const v = Math.sin(u * 0.11 + t * 0.5) * 0.5 + Math.sin(u * 0.037 - t * 0.3) * 0.5;
+    rays[u] = Math.max(0, v - 0.3) / 0.7;
+  }
+  const tick = Math.floor(t * 4);
+
+  let i = 0;
+  for (let r = 0; r < H; r++) {
+    const wy = cam + r;
+    const brow = (wy & 3) << 2;      // dither pattern is tied to the world, so it doesn't shimmer when scrolling
+
+    // sky: colour for this row
+    const skyK = clamp((HZ - (r + skyOff)) / HZ, 0, 1) * (COLORS.sky.length - 1);
+    // sea surface: how far away this row is (0 = right in front, 1 = horizon)
+    const z = clamp((nearY - r) / seaSpan, 0, 1);
+    const dist = 1 / (1 - 0.93 * z);              // perspective: far rows cover much more sea
+    const seaK = Math.pow(z, 1.25) * (COLORS.sea.length - 1);
+    const stripe = Math.sin(dist * 11 - t * 0.9);
+    const shift = lookX * LOOK * z;
+    // under water
+    const d = wy - S;
+    const f = d / waterDepth;
+    const wK = waterIndex(f);
+    const rayFade = d > 0 && f < 0.16 ? 1 - f / 0.16 : 0;
+
+    for (let x = 0; x < W; x++, i++) {
+      const th = BAYER[brow | (x & 3)];
+      const surf = waveY[x];
+
+      if (wy < surf && r < hz) {
+        // --- sky, with a hazy sun and soft rays slanting down from it ---
+        let k = skyK;
+        const dx = x - sunX, dy = r - sunY;
+        if (dx * dx + dy * dy < glowR * glowR) {
+          const dd = Math.sqrt(dx * dx + dy * dy);
+          if (dd < sunR) { pixels[i] = dd < sunR - 2 ? SUN_CORE : SUN_EDGE; continue; }
+          if (th < 0.6 * (1 - (dd - sunR) / (glowR - sunR))) { pixels[i] = SUN_EDGE; continue; }
+        } else if (dy > 0 && dy < rayLen) {
+          const sl = dx / dy;
+          if (sl > -1.5 && sl < 1.5) {
+            const rv = Math.sin(sl * 7 + 0.5 + t * 0.05) * 0.7 + Math.sin(sl * 3 - 1 - t * 0.03) * 0.3;
+            if ((Math.max(0, rv - 0.2) / 0.8) * (1 - dy / rayLen) * (1 - Math.abs(sl) / 1.5) * 0.55 > th) k -= 1.3;
+          }
+        }
+        k = Math.max(0, k);
+        pixels[i] = k - Math.floor(k) > th ? SKY[Math.floor(k) + 1] : SKY[Math.floor(k)];
+      } else if (wy < surf) {
+        // --- the sea surface between you and the horizon, with waves shrinking into the distance ---
+        const xs = x - shift;
+        const wv = Math.sin(xs * 0.11 * dist + t * 1.3 + dist * 2.7) * 0.6 + Math.sin(xs * 0.04 * dist - t * 0.7 + dist * 5.3) * 0.4;
+        const w = wv * 0.55 + stripe * 0.45;
+        const k = clamp(seaK + (w > 0.6 ? 1.3 : w < -0.65 ? -1 : 0), 0, COLORS.sea.length - 1);
+        let c = k - Math.floor(k) > th ? SEA[Math.floor(k) + 1] : SEA[Math.floor(k)];
+        // a few silvery glints under the hidden sun
+        if (z > 0.3 && Math.abs(x - sunX) < 2 + z * 10 && (hash(x, r, tick) & 15) === 0) c = GLARE;
+        pixels[i] = c;
+      } else if (wy === surf) {
+        pixels[i] = FOAM;
+      } else {
+        // --- under water ---
+        let k = wK;
+        if (wy === surf + 1) k -= 1;
+        if (rayFade) k -= rays[x + (d >> 1)] * rayFade * 1.6;
+        k = Math.max(0, k);
+        const k0 = Math.floor(k);
+        pixels[i] = d === 2 && hash(x, 7, tick) % 41 === 0 ? FOAM : k - k0 > th ? WATER[k0 + 1] : WATER[k0];
+      }
+    }
+  }
+}
+
+// ---- Everything above the water that's further away than the port ----
+function drawLand(L) {
+  const base = Math.round(zBase(L.z));
+  const x = L.x0 + zShift(L.z), y = base - L.img.height + 1;
+  if (L.reflect) {                                // a faint upside-down reflection on the water
+    ctx.save();
+    ctx.globalAlpha = 0.2;
+    ctx.translate(x, base + 1);
+    ctx.scale(1, -0.5);
+    ctx.drawImage(L.img, 0, -L.img.height);
+    ctx.restore();
+  }
+  ctx.drawImage(L.img, x, y);
+  if (L.foam) {                                   // waves breaking where the land meets the sea
+    ctx.fillStyle = L.foam;
+    const tick = Math.floor(t * 3);
+    for (const fx of L.feet) if (hash(fx, L.id, tick) % 3 === 0) ctx.fillRect(x + fx, base, 1, 1);
+  }
+}
+
+function drawAboveWater() {
+  const nearY = S - cam;
+  if (nearY < -4) return;
+  const hz = zBase(1);
+  ctx.save();
+  ctx.beginPath(); ctx.rect(0, 0, W, nearY - 3); ctx.clip();      // never draw over the water in front
+
+  // clouds, far to near, kept above the horizon
+  ctx.save();
+  ctx.beginPath(); ctx.rect(0, 0, W, Math.max(0, Math.round(hz))); ctx.clip();
+  for (const layer of cloudLayers) {
+    for (const c of layer.items) {
+      const x = Math.round(c.x + lookX * LOOK * layer.look), y = Math.round(c.y - camF * layer.p);
+      if (y > hz || y + c.spr.height < 0 || x > W || x + c.spr.width < 0) continue;
+      ctx.drawImage(c.spr, x, y);
+    }
+  }
+  // the hidden sun brightens the clouds around it
+  halo(Math.round(sun.x + lookX * LOOK * 1.1), Math.round(sun.y - camF * SKY_PARALLAX), sun.r * 5, '#fff6e0', 0.07);
+  ctx.restore();
+
+  // land, far to near, with a band of haze along the horizon
+  drawLand(lands[0]);
+  ctx.fillStyle = COLORS.haze;
+  for (let k = 0; k < 6; k++) {
+    ctx.globalAlpha = 0.35 * (1 - k / 6);
+    ctx.fillRect(0, Math.round(hz) - 1 - k, W, 1);
+  }
+  ctx.globalAlpha = 1;
+  for (let li = 1; li < lands.length; li++) drawLand(lands[li]);
+
+  // gulls wheeling around the cliff top, far away
+  ctx.fillStyle = '#4d545c';
+  const cliffBase = Math.round(zBase(0.28));
+  for (let k = 0; k < 3; k++) {
+    const a = t * 0.3 + k * 2.1;
+    const bx = Math.round(port.cliffW * 0.75 + Math.cos(a) * 18 + zShift(0.28));
+    const by = Math.round(cliffBase - port.cliffH - 8 + Math.sin(a * 1.3) * 5);
+    const up = Math.floor(t * 4 + k) % 2;
+    ctx.fillRect(bx - 1, by - up, 1, 1); ctx.fillRect(bx, by, 1, 1); ctx.fillRect(bx + 1, by - up, 1, 1);
+  }
+
+  // low mist drifting in front of the cliff
+  ctx.globalAlpha = 0.5;
+  const mistBase = Math.round(zBase(0.15));
+  for (const m of mists) ctx.drawImage(m.img, Math.round(m.x + zShift(0.15)), mistBase - m.img.height + 3);
+  ctx.globalAlpha = 1;
+
+  ctx.restore();
+}
+
+// ---- The small port ----
+function drawPort() {
+  const { w: pw, pier, top: qt } = port;
+
+  // rocks sloping away under the water below the quay
+  for (let x = 0; x < port.rubble.length; x++) {
+    const y = port.rubble[x], bottom = Math.max(y + 2, port.cliffBottom[x]);
+    box('#7a736b', x, y, 1, 1);
+    box('#5f5953', x, y + 1, 1, bottom - y - 1);
+    box('#4a4540', x, bottom - 2, 1, 2);
+    if (x % 7 === 3) box('#4a4540', x, y + 6 + (x * 13) % 20, 2, 1);
+  }
+  // kelp swaying up from the rocks
+  for (const k of kelp) {
+    for (let i = 0; i < k.h; i++) {
+      const sway = Math.round(Math.sin(t * 1.1 + i * 0.15 + k.ph) * (i / k.h) * 3);
+      const x = k.x + sway, y = k.base - i;
+      box('#2f6b3f', x, y, 1, 1);
+      if (i % 5 === 2) box('#4f9a4a', x + ((i / 5) % 2 ? 1 : -2), y, 2, 1);
+    }
+  }
+
+  // the concrete quay wall: block joints, a yellow safety edge, a dark wet tide line
+  box('#8c8f91', 0, qt, pw, S + 46 - qt);
+  for (let y = qt + 4; y < S + 46; y += 5) {
+    box('#77797b', 0, y, pw, 1);
+    for (let x = ((y / 5) & 1) * 6 + 3; x < pw; x += 12) box('#77797b', x, y + 1, 1, 4);
+  }
+  box('#c3c6c6', 0, qt, pw, 1);
+  box('#a6a9aa', 0, qt + 1, pw, 1);
+  for (let x = 1; x < pw; x += 4) box('#d9b03a', x, qt, 2, 1);
+  box('#5f6466', 0, S - 2, pw, 3);
+  box('#4f6a55', 0, S, pw, 2);
+  // old tyres hung as fenders
+  for (let x = 8; x < pw - 8; x += 20) {
+    box('#5a5f63', x + 2, qt + 1, 1, 1);
+    box('#1d2023', x + 1, qt + 2, 3, 1); box('#1d2023', x, qt + 3, 1, 3);
+    box('#1d2023', x + 4, qt + 3, 1, 3); box('#1d2023', x + 1, qt + 6, 3, 1);
+    box('#3b4044', x + 1, qt + 3, 1, 1);
+  }
+  // ladder down the quay wall
+  const lx = pw - 12;
+  box('#5a4a42', lx, qt, 1, S + 10 - qt); box('#5a4a42', lx + 3, qt, 1, S + 10 - qt);
+  for (let y = qt + 2; y < S + 10; y += 2) box('#6e5a50', lx + 1, y, 2, 1);
+
+  // warehouse with a corrugated metal wall and a sliding door
+  const wx = 3, ww = clamp(Math.round(pw * 0.42), 20, 46), wh = 17, wtop = qt - wh;
+  box('#7f8d98', wx, wtop, ww, wh);
+  for (let x = wx + 1; x < wx + ww; x += 2) box('#6e7b86', x, wtop, 1, wh);
+  box('#97a4ae', wx + ww - 1, wtop, 1, wh);
+  for (let j = 0; j < 4; j++) box(j === 3 ? '#8a96a0' : '#4e5963', wx - 1 + j * 2, wtop - 1 - j, ww + 2 - j * 4, 1);
+  box('#55606a', wx + 3, qt - 11, 10, 11);
+  for (let y = qt - 10; y < qt; y += 2) box('#46505a', wx + 3, y, 10, 1);
+  box('#e8e6df', wx + 3, wtop + 2, 10, 2);
+  for (let x = wx + 4; x < wx + 12; x += 2) box('#3a4652', x, wtop + 2, 1, 1);
+
+  // harbour office (if there's room)
+  const ox = wx + ww + 3, ow = 12;
+  const craneX = pw - 9;
+  if (craneX - ox >= ow + 1) {
+    box('#e3e1da', ox, qt - 10, ow, 10);
+    box('#f2f1ec', ox + ow - 1, qt - 10, 1, 10);
+    box('#6d757d', ox - 1, qt - 11, ow + 2, 1);
+    box('#3a4652', ox + 2, qt - 8, 2, 3); box('#3a4652', ox + 6, qt - 8, 2, 3);
+    box('#3f6fa0', ox + 9, qt - 6, 2, 6);
+    box('#3d444c', ox + 3, qt - 16, 1, 5);              // radio antenna
+    // stacks of blue fish crates and orange buoys
+    const cx = ox + ow + 2;
+    if (craneX - cx >= 6) {
+      for (let k = 0; k < 3; k++) { box('#3f6fa0', cx, qt - 3 - k * 3, 5, 3); box('#2f5680', cx, qt - 1 - k * 3, 5, 1); }
+    }
+  }
+  box('#e07a3a', craneX - 5, qt - 3, 3, 3); box('#f2a46a', craneX - 5, qt - 3, 1, 1);
+
+  // a small yellow dock crane, its hook swinging over the jetty
+  if (pw >= 60) {
+    box('#d9a83a', craneX, qt - 20, 2, 20);
+    for (let y = qt - 19; y < qt; y += 3) box('#9c7420', craneX, y, 1, 1);
+    box('#d9a83a', craneX - 2, qt - 24, 5, 4);
+    box('#3a4652', craneX + 1, qt - 23, 2, 2);
+    box('#5b5f63', craneX - 5, qt - 23, 3, 3);           // counterweight
+    for (let i = 0; i < 18; i++) box(i % 3 === 0 ? '#9c7420' : '#d9a83a', craneX + 3 + i, qt - 23 - Math.floor(i / 6), 1, 1);
+    const tipX = craneX + 20, tipY = qt - 26;
+    const hookX = tipX + Math.round(Math.sin(t * 0.9) * 1.5), hookY = qt - 9;
+    lctx.fillStyle = '#3a3f45';
+    line(lctx, tipX, tipY - cam, hookX, hookY - cam);
+    box('#3a3f45', hookX - 1, hookY, 3, 1);
+    box('#3f6fa0', hookX - 2, hookY + 1, 5, 3);         // a crate of fish on the hook
+    box('#9ab0c0', hookX - 1, hookY + 1, 3, 1);
+  }
+
+  // bollards
+  box('#2f3338', pw - 4, qt - 3, 3, 3); box('#4a5057', pw - 4, qt - 3, 3, 1);
+  box('#2f3338', Math.round(pw * 0.5), qt - 2, 2, 2);
+
+  // the little concrete jetty on piles, with a windsock and a green harbour light
+  box('#a3a6a7', pw, qt + 1, pier, 1);
+  box('#7d8082', pw, qt + 2, pier, 2);
+  for (let x = pw + 2; x < pw + pier; x += 6) box('#5f6366', x, qt + 4, 2, S + 22 - qt - 4);
+  box('#6d757d', pw + 2, qt - 12, 1, 13);
+  for (let i = 0; i < 6; i++) {
+    box(i % 2 ? '#e8eaea' : '#e07a3a', pw + 3 + i, qt - 12 + Math.round(i * 0.3 + Math.sin(t * 4 + i) * 0.5), 1, i > 3 ? 1 : 2);
+  }
+  const bx = pw + pier - 3;
+  for (let i = 0; i < 9; i++) box(i % 4 < 2 ? '#3d8a58' : '#e8eaea', bx, qt - i, 3, 1);
+  box('#2f3338', bx, qt - 11, 3, 2);
+  const lit = t % 2.4 < 0.6;
+  box(lit ? '#9affb0' : '#2f5a3a', bx + 1, qt - 10, 1, 1);
+  if (lit) { const ly = qt - 10 - cam; later.push(() => halo(bx + 1, ly, 5, '#6aff8a', 0.35)); }
+}
+
+// ---- The trawler and its net ----
+function drawShip() {
+  const sx = ship.x, sy = ship.y - cam;
+  const mx = lx => sx + SHIP_W - 1 - lx;            // sprite x → screen x (the ship faces left)
+
+  // trawl wires from the A-frame down to the doors, then the net billowing behind
+  const sheaveX = mx(6), sheaveY = sy + 6;
+  const surf = S - cam;
+  const doorX = sheaveX + 44, doorY = surf + 40;
+  lctx.fillStyle = '#2f3338';
+  line(lctx, sheaveX, sheaveY, doorX, doorY);
+  line(lctx, sheaveX + 1, sheaveY, doorX + 4, doorY + 4);
+  const mouthX = doorX + 18, len = 50;
+  const centre = i => surf + 46 + Math.round(Math.sin(t * 0.8 - i * 0.08) * 2);
+  lctx.fillStyle = '#5a5f63';
+  line(lctx, doorX, doorY, mouthX, centre(0) - 9);
+  line(lctx, doorX + 4, doorY + 4, mouthX, centre(0) + 9);
+  for (const [dx, dy] of [[doorX, doorY], [doorX + 4, doorY + 4]]) {
+    lctx.fillStyle = '#3a3f45'; lctx.fillRect(dx - 1, dy - 2, 3, 5);
+    lctx.fillStyle = '#c8642a'; lctx.fillRect(dx - 1, dy - 2, 3, 1);
+  }
+  for (let k = 0; k < 3; k++) {                       // the catch, packed into the end of the net
+    lctx.drawImage(SPR.minnow.flip, mouthX + len - 12 + k * 3, centre(len - 8) - 3 + k * 2);
+  }
+  for (let i = 0; i <= len; i++) {
+    const u = i / len;
+    const half = Math.round(9 * (1 - u * 0.68) + (u > 0.82 ? 2 : 0));
+    const cy = centre(i), x = mouthX + i;
+    lctx.fillStyle = '#a9b8b2';
+    for (let y = cy - half + 1; y < cy + half; y++) if (((x + y) & 3) === 0 || ((x - y) & 3) === 0) lctx.fillRect(x, y, 1, 1);
+    lctx.fillStyle = i % 5 === 0 && u < 0.4 ? '#e07a3a' : '#d3dbd8';
+    lctx.fillRect(x, cy - half, 1, 1);
+    lctx.fillStyle = '#3a3f45';
+    lctx.fillRect(x, cy + half, 1, 1);
+  }
+
+  drawSpr(SPR.ship, sx, sy, true);
+
+  // spinning radar on the mast, and the masthead light
+  const rw = 1 + 2 * Math.round(Math.abs(Math.cos(t * 2.5)) * 3);
+  lctx.fillStyle = '#d6dbe0'; lctx.fillRect(mx(54) - (rw >> 1), sy + 6, rw, 1);
+  lctx.fillStyle = '#3d444c'; lctx.fillRect(mx(54), sy + 7, 1, 2);
+  lctx.fillStyle = '#fffbe8'; lctx.fillRect(mx(54), sy, 1, 1);
+
+  // water lapping against the hull
+  const tick = Math.floor(t * 5);
+  lctx.fillStyle = COLORS.foam;
+  for (let x = sx - 2; x < sx + SHIP_W; x++) {
+    if (hash(x, 3, tick) % 3 === 0) lctx.fillRect(x, S + waveAt(x) - 1 - cam, 1, 1);
+  }
+}
+
+// Smoke from the funnel, and gulls following the boat (drawn after the water fog)
+function drawSmokeAndGulls() {
+  for (const s of smoke) {
+    const k = s.age / s.life;
+    const size = 2 + Math.floor(k * 5);
+    const x = Math.round(s.x) - (size >> 1), y = Math.round(s.y - cam) - (size >> 1);
+    ctx.globalAlpha = 0.55 * (1 - k);
+    ctx.fillStyle = k < 0.3 ? '#4b5057' : k < 0.6 ? '#6e747b' : '#959ca3';
+    ctx.fillRect(x + 1, y, size - 2, size);
+    ctx.fillRect(x, y + 1, size, size - 2);
+  }
+  ctx.globalAlpha = 1;
+
+  const frames = [['d.....d', '.g...g.', '..gwg..'], ['.......', 'dggwggd', '...w...'],
+                  ['..gwg..', '.g...g.', 'd.....d'], ['.......', 'dggwggd', '...w...']];
+  const col = { w: '#f4f5f6', g: '#c3cad0', d: '#3a4048' };
+  for (let k = 0; k < 4; k++) {
+    const a = t * (0.4 + k * 0.07) * (k % 2 ? -1 : 1) + k * 1.7;
+    const x = Math.round(ship.x + SHIP_W - 6 + Math.cos(a) * (14 + k * 5));
+    const y = Math.round(ship.y - 12 - k * 4 + Math.sin(a) * (4 + k) - cam);
+    const frame = frames[Math.floor(t * 5 + k * 1.3) % 4];
+    frame.forEach((row, dy) => [...row].forEach((ch, dx) => {
+      if (col[ch]) { ctx.fillStyle = col[ch]; ctx.fillRect(x + dx, y + dy, 1, 1); }
+    }));
+  }
+}
+
+// ---- Creatures ----
+function drawCreature(c, far) {
+  const sy = far
+    ? Math.round(H / 2 + (c.home - (camF + H / 2)) * FAR_PARALLAX)
+    : Math.round(c.home - cam);
+  if (sy < -90 || sy > H + 90) return;
+
+  const flip = c.dir < 0;
+  const x = Math.round(c.x);
+  const y = sy + Math.round(Math.sin(t * c.bobF + c.phase) * c.bobA);
+  const spr = c.spr;
+
+  switch (c.kind) {
+    case 'fish':
+    case 'whale':
+      drawSpr(spr, x, y, flip);
+      break;
+
+    case 'school':
+      for (const m of c.members) {
+        drawSpr(spr, x + m.dx, y + m.dy + Math.round(Math.sin(t * 3 + m.ph)), flip);
+      }
+      break;
+
+    case 'jelly': {
+      const glow = !!spr.glow;
+      const jy = y + Math.round(Math.sin(t * 1.4 + c.phase) * 3);
+      drawSpr(spr, x, jy, false);
+      // wavy tentacles hanging under the bell
+      const tentacles = g => {
+        g.fillStyle = glow ? '#b27ae6' : '#ffc0d0';
+        for (let k = 0; k < 4; k++) {
+          const len = 7 + ((k * 3 + c.phase * 10) % 5);
+          for (let i = 0; i < len; i++) {
+            const dx = Math.round(Math.sin(t * 2 + i * 0.6 + k) * (i / len) * 1.5);
+            g.fillRect(x + 1 + k * 2 + dx, jy + 6 + i, 1, 1);
+          }
+        }
+      };
+      if (glow) later.push(() => { tentacles(ctx); halo(x + 4, jy + 3, 8, '#8443c2', 0.25); });
+      else tentacles(lctx);
+      break;
+    }
+
+    case 'angler': {
+      drawSpr(spr, x, y, flip);
+      // the fishing-rod spine on its head, ending in a glowing bulb
+      const lx = lxv => (flip ? x + spr.w - 1 - lxv : x + lxv);
+      const stalk = [[12, 0], [12, -1], [13, -2], [14, -3], [15, -3], [16, -3], [17, -3], [18, -2], [19, -1], [20, 0], [20, 1]];
+      lctx.fillStyle = '#3d2850';
+      for (const [px, py] of stalk) lctx.fillRect(lx(px), y + py, 1, 1);
+      const bx = lx(20), byy = y + 2 + Math.round(Math.sin(t * 2 + c.phase));
+      const flick = 0.75 + 0.25 * Math.sin(t * 5 + c.phase);
+      later.push(() => {
+        halo(bx, byy, 10, '#9affc8', 0.3 * flick);
+        ctx.fillStyle = '#eaffd0';
+        ctx.fillRect(bx - 1, byy - 1, 2, 2);
+      });
+      break;
+    }
+
+    case 'giantSquid': {
+      const s = c.scale;
+      drawSpr(spr, x, y, flip, s);
+      // two very long feeding tentacles trailing behind
+      lctx.fillStyle = '#a3445a';
+      const tailX = flip ? x + spr.w * s : x;
+      for (const off of [2, 5]) {
+        for (let i = 0; i < 46; i++) {
+          const dx = flip ? tailX + i : tailX - i;
+          lctx.fillRect(dx, y + off * s + Math.round(Math.sin(t * 1.5 + i * 0.2 + off) * (i / 46) * 5), 1, 1);
+        }
+      }
+      break;
+    }
+  }
+}
+
+// ---- The sea floor ----
+function drawSeaFloor() {
+  // a trawler that never made it home; the sand covers its keel
+  if (floor.wreckX > -100) {
+    const wx = floor.wreckX, wy = floorTop[clamp(wx + 40, 0, W - 1)] - 36;
+    lctx.drawImage(SPR.ship.base, wx, wy - cam);
+  }
+  for (let x = 0; x < W; x++) {
+    const sy = floorTop[x] - cam;
+    if (sy >= H) continue;
+    lctx.fillStyle = '#8a7a9a'; lctx.fillRect(x, sy, 1, 1);
+    lctx.fillStyle = '#5e4e72'; lctx.fillRect(x, sy + 1, 1, 2);
+    lctx.fillStyle = '#3a2e4a'; lctx.fillRect(x, sy + 3, 1, H - sy);
+  }
+  for (const p of floor.pebbles) box(p.c, p.x, floorTop[p.x] + 3 + p.dy, 1, 1);
+  for (const r of floor.rocks) {
+    const y = floorTop[clamp(r.x + (r.w >> 1), 0, W - 1)] - r.h + 1;
+    box('#4a3a5a', r.x, y, r.w, r.h);
+    box('#6a5a7a', r.x + 1, y, r.w - 2, 1);
+  }
+
+  // treasure chest, with gold that catches the light
+  const chx = floor.chestX, chy = floorTop[clamp(chx + 5, 0, W - 1)] - 6;
+  drawSpr(SPR.chest, chx, chy - cam, false);
+  if (Math.sin(t * 2.2) > 0.85) later.push(() => {
+    ctx.fillStyle = '#fff4e0';
+    const gx = chx + 5, gy = chy - 2 - cam;
+    ctx.fillRect(gx, gy - 1, 1, 3); ctx.fillRect(gx - 1, gy, 3, 1);
+    halo(gx, gy, 5, '#ffd08a', 0.3);
+  });
+
+  // the hydrothermal vent: a chimney of rock with fire-orange cracks
+  const vx = floor.ventX, vb = floorTop[vx];
+  for (let i = 0; i < 23; i++) {
+    const w = Math.round(10 - i * 0.25 + Math.sin(i * 1.3) * 1.2);
+    box('#2e2230', vx - (w >> 1), vb - i, w, 1);
+    if (i % 5 === 2) box('#c2452b', vx - 1 + (i % 3) - 1, vb - i, 2, 1);
+  }
+  box('#ff9a3d', vx - 2, vb - 23, 4, 1);
+  const mouth = vb - 23 - cam;
+  later.push(() => {
+    halo(vx, mouth + 1, 34, '#ff5a2b', 0.09 + 0.03 * Math.sin(t * 3));
+    halo(vx, mouth, 5, '#ffd08a', 0.45);
+  });
+  // tube worms around the vent, lit by its glow
+  later.push(() => {
+    for (const wm of floor.worms) {
+      const base = floorTop[clamp(wm.x, 0, W - 1)] - cam;
+      ctx.fillStyle = '#b8a8c0';
+      ctx.fillRect(wm.x, base - wm.h, 1, wm.h);
+      ctx.fillStyle = '#e0402b';
+      ctx.fillRect(wm.x + Math.round(Math.sin(t * 2 + wm.ph)), base - wm.h - 2, 2, 2);
+    }
+  });
+
+  // glowing anemones
+  later.push(() => {
+    for (const a of floor.anemones) {
+      const base = floorTop[a.x] - cam;
+      const pulse = 0.6 + 0.4 * Math.sin(t * 1.3 + a.ph);
+      ctx.fillStyle = '#2c2238';
+      ctx.fillRect(a.x - 1, base - 2, 3, 3);
+      ctx.fillStyle = a.color;
+      ctx.globalAlpha = pulse;
+      for (let k = -3; k <= 3; k++) {
+        const h = 5 - Math.abs(k);
+        for (let i = 0; i < h; i++) {
+          const sway = Math.round(Math.sin(t * 1.5 + a.ph + k * 0.5) * (i / 4) * 1.2);
+          ctx.fillRect(a.x + k + sway, base - 3 - i, 1, 1);
+        }
+      }
+      ctx.globalAlpha = 1;
+      halo(a.x, base - 4, 8, a.color, 0.2 * pulse);
+    }
+  });
+
+  // crabs scuttling about
+  for (const crab of floor.crabs) {
+    const cx = Math.round(crab.x);
+    const step = Math.floor(t * 6 + crab.ph) % 2;
+    drawSpr(SPR.crab, cx, floorTop[clamp(cx + 5, 0, W - 1)] - 4 - step - cam, false);
+  }
+}
+
+// ---- The water fog over the life layer ----
+function fogLayer(strength) {
+  lctx.globalCompositeOperation = 'source-atop';   // only paints over what's already drawn
+  for (let r = 0; r < H; r++) {
+    const wy = cam + r;
+    if (wy <= S) continue;
+    const fog = fogAt(depthOf(wy));
+    lctx.fillStyle = fog.color;
+    lctx.globalAlpha = Math.min(0.94, fog.alpha * strength);
+    lctx.fillRect(0, r, W, 1);
+  }
+  lctx.globalAlpha = 1;
+  lctx.globalCompositeOperation = 'source-over';
+}
+
+// ---- Bubbles, plankton, marine snow and glowing sparks ----
+function drawParticles() {
+  const streak = reduceMotion ? 0 : Math.min(10, Math.abs(camVel) * STREAKS);
+
+  for (const p of snow) {
+    const sy = Math.round(mod(p.y + t * p.fall - camF * p.par, H + 20) - 10);
+    const wy = cam + sy;
+    if (wy < S + 3) continue;
+    const f = depthOf(wy);
+    const sx = Math.round(mod(p.x + Math.sin(t * 0.5 + p.ph) * 2, W));
+    ctx.fillStyle = f < 0.18 ? '#d8f0f0' : '#a0b0c8';
+    ctx.globalAlpha = p.a * (f < 0.18 ? 0.45 : 0.3);
+    ctx.fillRect(sx, sy, p.size, p.size + Math.round(streak * p.par));
+  }
+
+  for (const p of sparks) {
+    const sy = Math.round(mod(p.y - camF * p.par, H + 20) - 10);
+    const f = depthOf(cam + sy);
+    if (f < 0.4) continue;
+    const b = Math.max(0, Math.sin(t * p.sp + p.ph)) ** 4 * clamp((f - 0.4) * 8, 0, 1);
+    if (b < 0.05) continue;
+    const sx = Math.round(mod(p.x + Math.sin(t * 0.4 + p.ph) * 3, W));
+    ctx.globalAlpha = b;
+    ctx.fillStyle = p.color;
+    ctx.fillRect(sx, sy, 1, 1);
+    if (b > 0.5) halo(sx, sy, 3, p.color, 0.25 * b);
+  }
+
+  for (const b of bubbles) {
+    const x = Math.round(b.x), y = Math.round(b.y - cam);
+    if (y < -4 || y > H + 4) continue;
+    if (b.smoke) {
+      const k = b.age / b.life;
+      const s = 2 + Math.floor(k * 4);
+      ctx.globalAlpha = 0.5 * (1 - k);
+      ctx.fillStyle = '#120a16';
+      ctx.fillRect(x - (s >> 1), y, s, s);
+      continue;
+    }
+    const fog = fogAt(depthOf(b.y));
+    ctx.globalAlpha = 0.85 * (1 - fog.alpha * 0.7);
+    ctx.fillStyle = COLORS.bubble;
+    if (b.size === 1) ctx.fillRect(x, y, 1, 1);
+    else if (b.size === 2) ctx.fillRect(x, y, 2, 2);
+    else {
+      ctx.fillRect(x + 1, y, 1, 1); ctx.fillRect(x, y + 1, 1, 1);
+      ctx.fillRect(x + 2, y + 1, 1, 1); ctx.fillRect(x + 1, y + 2, 1, 1);
+      ctx.fillRect(x, y, 1, 1);
+    }
+  }
+  ctx.globalAlpha = 1;
+}
+
+function render() {
+  drawBackdrop();
+  ctx.putImageData(backdrop, 0, 0);
+  later.length = 0;
+  drawAboveWater();
+
+  // far layer: smaller-looking, extra-faded creatures behind everything
+  lctx.clearRect(0, 0, W, H);
+  for (const c of farCreatures) drawCreature(c, true);
+  fogLayer(1.15);
+  ctx.drawImage(life, 0, 0);
+
+  // near layer: the port, the ship and the sea life
+  lctx.clearRect(0, 0, W, H);
+  if (S - cam > -120) { drawPort(); drawShip(); }
+  for (const c of creatures) drawCreature(c, false);
+  fogLayer(1);
+  ctx.drawImage(life, 0, 0);
+  if (S - cam > -80) drawSmokeAndGulls();
+
+  // the sea floor gets lighter fog, so the bottom of the dive isn't just black
+  if (floorY - 60 - cam < H) {
+    lctx.clearRect(0, 0, W, H);
+    drawSeaFloor();
+    fogLayer(0.7);
+    ctx.drawImage(life, 0, 0);
+  }
+
+  drawParticles();
+  for (const fn of later) fn();
+}
+
+// =====================================================
+//  Depth gauge, zone titles, scroll hint
+// =====================================================
+
+const hud = document.getElementById('depth-hud');
+const gauge = document.getElementById('gauge');
+const marker = document.getElementById('gauge-marker');
+const readout = document.getElementById('depth-readout');
+const zoneLabel = document.getElementById('depth-zone');
+const surfaceBtn = document.getElementById('surface-btn');
+const toast = document.getElementById('zone-toast');
+const hint = document.getElementById('scroll-hint');
+let lastZone = null, hudStarted = false, toastTimer = 0, lastMeters = -1;
+
+surfaceBtn.addEventListener('click', () => window.scrollTo({ top: 0, behavior: 'smooth' }));
+
+// Puts a tick on the gauge where each zone starts
+function buildGauge() {
+  gauge.querySelectorAll('.gauge-tick').forEach(el => el.remove());
+  let from = 0;
+  for (const z of ZONES) {
+    const wy = S + from * waterDepth;
+    const frac = clamp((wy - H / 2) / maxCam, 0, 1);
+    const tick = document.createElement('div');
+    tick.className = 'gauge-tick';
+    tick.style.top = frac * 100 + '%';
+    tick.textContent = z.m0.toLocaleString('en-US') + 'M';
+    gauge.appendChild(tick);
+    from = z.to;
+  }
+}
+
+function zoneAt(f) {
+  let from = 0;
+  for (const z of ZONES) {
+    if (f < z.to || z === ZONES[ZONES.length - 1]) return { z, k: clamp((f - from) / (z.to - from), 0, 1) };
+    from = z.to;
+  }
+}
+
+function updateHud() {
+  const f = depthOf(camF + H / 2);
+  marker.style.top = clamp(camF / maxCam, 0, 1) * 100 + '%';
+  hint.classList.toggle('hidden', window.scrollY > 40);
+
+  let name = 'SEA LEVEL', meters = 0, zone = null;
+  if (f > 0) {
+    const { z, k } = zoneAt(f);
+    zone = z;
+    name = z.name;
+    meters = Math.round(lerp(z.m0, z.m1, k) / 5) * 5;
+  }
+  if (meters !== lastMeters) {
+    readout.textContent = meters.toLocaleString('en-US') + ' M';
+    zoneLabel.textContent = name;
+    lastMeters = meters;
+  }
+  hud.classList.toggle('at-surface', f <= 0);
+  surfaceBtn.classList.toggle('show', f > 0.1);
+
+  const titleZone = f > 0.05 ? zone : null;      // wait until the ship is out of view before the first title
+  if (titleZone !== lastZone) {
+    const zone = titleZone;
+    if (zone && hudStarted) {            // no title on the very first frame (e.g. reloading mid-dive)
+      toast.innerHTML = `${zone.name}<small>${zone.m0.toLocaleString('en-US')} – ${zone.m1.toLocaleString('en-US')} M</small>`;
+      toast.classList.add('show');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => toast.classList.remove('show'), 2400);
+    }
+    lastZone = zone;
+  }
+  hudStarted = true;
+}
+
+// =====================================================
+//  Main loop
+// =====================================================
+
+// Moving the mouse lets you "look around" a little: far things slide less than near ones
+window.addEventListener('pointermove', e => {
+  if (e.pointerType === 'mouse') mouseX = (e.clientX / window.innerWidth) * 2 - 1;
+});
+
+let prevTime = performance.now();
+function frame(now) {
+  const dt = clamp((now - prevTime) / 1000, 0, 0.05);   // the first frame's time can be a hair negative
+  prevTime = now;
+  t += dt;
+
+  const target = clamp(window.scrollY / PIXEL, 0, maxCam);
+  const prevCam = camF;
+  camF = reduceMotion ? target : camF + (target - camF) * (1 - Math.exp(-dt * CAMERA_EASE));
+  if (Math.abs(target - camF) < 0.05) camF = target;
+  camVel = dt > 0 ? (camF - prevCam) / (dt * 60) : 0;   // art pixels per (60fps) frame
+  cam = Math.round(camF);
+  if (!reduceMotion) lookX += (mouseX - lookX) * (1 - Math.exp(-dt * 3));
+
+  update(dt);
+  render();
+  updateHud();
+  requestAnimationFrame(frame);
+}
+
+window.addEventListener('resize', resize);
+resize();
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>

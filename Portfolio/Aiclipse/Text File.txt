@@ -1,0 +1,70 @@
+Since October 2026, I've been working on Aiclipse alongside the Four Guys. I helped define what AIclipse is through my roles of Scrum Master, Project Manager and Full Stack Developer.
+
+I played a crucial role in transforming the initial idea into a well-organised product. I handled crucial aspects of the project:
+
+Agile Leadership: Managing the team and Scrum workflows to secure smooth and efficient development cycles.
+Frontend Development: Designing and implementing the intuitive, comfortable, and easy-to-use AIclipse UI.
+Backend Development: Architecting the Aiclipse Community to encourage user participation.
+With this, I helped craft what Aiclipse is today:
+
+A scalable, user-centric, and interactive platform created to bring our community together with ease.
+
+
+Name: Noah Krobot
+
+Team: Five Guys
+
+Primary Roles: Scrum Master & Project Manager
+
+Secondary Role: Full Stack Developer
+
+
+Scrum Master
+
+Examples of My Best Work
+Holding Retrospective Meetings
+Through the project, I held retrospective meetings at the end of each sprint where we discussed:
+
+What went wrong?
+What can be improved?
+New ideas
+Notices for next sprint
+Managing Scrum board
+Managing Five Guys's Scrum board through three releases and one pre-release, with sixteen total sprints, was definitely a big task. 
+
+I had to hold Sprint Planning meetings, where each member of the team would discuss what the next sprint goal is, create their backlog items and discuss the availability for the next sprint. Everything had to tie well with the expected release dates.
+
+
+Project Manager
+Example of My Best Work
+Managing The Project AIclipse
+During this project, this role was closely tied to the Scrum Master role.
+
+However, this role also included addressing miscommunication, blockers, and other member-based issues that arose.
+
+Some of the problems I had to solve:
+
+Ensure everyone in the team is treated equally, is respected and has equal say in important AIiclipse discussions 
+Manage Pull Request communication issues
+Ensure each member of the team knows how to operate within AIclipse
+Manage the project when one of the team members was out of the project due to some personal reasons
+
+
+Full stack developer
+
+Community is a crucial component for AIclipse’s lifecycle – it handles user posts, their interactions, and is a starting point of retraining of AIclipse’s AI model. Therefore, it had to be built in a manner that allows scalability and relevance.
+
+ 
+
+ 
+
+Community Traffic Control
+ 
+
+To prevent server overload and support easier scalability, I implemented three individual community-flush workers built with Redis: the vote-flush worker, the comment-flush worker, and the click-flush worker.
+
+Each worker waits and reads for User A’s vote and doesn’t push it immediately to the database, but waits for any other possible changes, even from other users.
+
+If there are no changes to the state within 1 minute, the state gets pushed to MongoDB.
+
+If there are constant changes for more than 10 minutes, the state gets forcefully pushed to MongoDB.
