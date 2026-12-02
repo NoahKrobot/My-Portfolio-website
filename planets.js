@@ -582,9 +582,17 @@ function planetLoop(time) {
       }
     }
   }
+  // animations turned off (script.js): stop here; startPlanetSpin restarts it
+  if (reduceMotion) { planetsSpinning = false; return; }
   // sleep until the next update is due, instead of waking on every screen refresh
   const due = 80 - (time - lastPlanetTick);
   setTimeout(() => requestAnimationFrame(planetLoop), Math.max(0, due - 10));
 }
 
-if (!reduceMotion) requestAnimationFrame(planetLoop);
+let planetsSpinning = false;
+function startPlanetSpin() {
+  if (planetsSpinning || reduceMotion) return;
+  planetsSpinning = true;
+  requestAnimationFrame(planetLoop);
+}
+startPlanetSpin();

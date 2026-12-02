@@ -51,7 +51,7 @@ const LITE_FPS_IDLE = 8;
 const PARALLAX = {
   background: 0.5,           // [0.25]
   stars: [0.6, 0.68, 0.76],  // far, mid, near [0.4, 0.55, 0.7]
-  smallPlanet: 0.85,         // [0.75]
+  aboutPlanet: 0.85,         // [0.75]
   suns: 0.9,                 // a little further away than the planets [0.8]
   planets: 1,
 };
@@ -68,6 +68,7 @@ const COLORS = {
   steelRing:    ['#2a3a52', '#8098b8', '#d0dcec'],
   orangeRing:   ['#5a1d14', '#e0622b', '#ffd08a'],
   moon:         ['#161a22', '#30384a', '#5c6680', '#a6b0c4'],
+  silverMoon:   ['#1c212c', '#3c4558', '#7a849a', '#c4ccda', '#eef1f6'],   // the Education moon
   stars:        ['#3c4a66', '#a9bcd8', '#f4f1ea', '#ffc56b'],
   shooting:     ['#fff4e0', '#ffd08a', '#ff9a3d', '#e0622b', '#9a3438'],
 };
@@ -100,7 +101,16 @@ const SYSTEM_THEMES = {
 
 const canvas = document.getElementById('space');
 const ctx = canvas.getContext('2d');
-const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+// Animations off: the visitor's choice from the hero button (remembered), or
+// else their system's reduced-motion setting. Can change while the page is
+// open (setReduceMotion, below), so other files read it each time.
+const MOTION_KEY = 'animations';
+function savedMotion() {
+  try { return localStorage.getItem(MOTION_KEY); } catch { return null; }   // storage can be blocked
+}
+let reduceMotion = savedMotion() ? savedMotion() === 'off'
+                                 : window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+document.documentElement.classList.toggle('no-motion', reduceMotion);
 
 // true on phone-sized screens (the same 700px line as hud.js and styles.css)
 const isNarrow = () => window.innerWidth < 700;
@@ -108,11 +118,14 @@ const isNarrow = () => window.innerWidth < 700;
 // Where the shortcut planets sit, as [x, y] fractions of the screen.
 // The ringed Projects planet sits half off the right edge on purpose, so it's
 // clear there's more to see if you scroll.
+// The About me planet is big and rises from the bottom edge, cut off by it: its
+// third number is how far its centre sits below the bottom, in planet radii
+// (negative: above it, so more of it shows; phones show more, over the console).
 // Phones get their own spots: lower down (the name is at the top).
 function shortcutSpots() {
   return isNarrow()
-    ? { experience: [0.56, 0.64], ringed: [0.97, 0.42], about: [0.16, 0.84], giant: [0.6, 0.55] }
-    : { experience: [0.64, 0.5], ringed: [0.97, 0.32], about: [0.26, 0.82], giant: [0.8, 0.55] };
+    ? { gold: [0.56, 0.64], ringed: [0.97, 0.42], about: [0.2, 1, -0.3], giant: [0.6, 0.55] }
+    : { gold: [0.64, 0.5], ringed: [0.97, 0.32], about: [0.22, 1, 0.1], giant: [0.8, 0.55] };
 }
 
 // The scene is a bit bigger than the screen (by `margin` on each side), so the
@@ -348,7 +361,7 @@ function makeOutline(src, color = '#fff4e0') {
 
 let w, h, margin, R;
 let sceneW, sceneH; // scene size in art pixels
-let background, ringedPlanet, moon, smallPlanet, giantPlanet, experiencePlanet;
+let background, ringedPlanet, moon, aboutPlanet, giantPlanet, goldPlanet;
 let contactCam = 0; // where the camera faces when the contact section is centred
 let stars = [];
 let shooters = [];
@@ -535,16 +548,19 @@ function setup() {
   R = Math.max(10, Math.round(Math.min(w, h) * 0.14));
   ringedPlanet = renderPlanet(R, COLORS.orangePlanet, COLORS.steelRing, 11);
   ringedPlanet.outline = makeOutline(ringedPlanet.canvas);
-  moon = renderPlanet(Math.max(2, Math.round(R * 0.2)), COLORS.moon, null, 3);
-  smallPlanet = renderPlanet(Math.max(4, Math.round(R * 0.35)), COLORS.bluePlanet, null, 5);
-  smallPlanet.radius = Math.max(4, Math.round(R * 0.35));
-  smallPlanet.outline = makeOutline(smallPlanet.canvas);
+  // the gold planet's moon (→ Education): big enough to point at
+  moon = renderPlanet(Math.max(3, Math.round(R * 0.28)), COLORS.silverMoon, null, 3);
+  moon.radius = Math.max(3, Math.round(R * 0.28));
+  moon.outline = makeOutline(moon.canvas);
+  aboutPlanet = renderPlanet(Math.max(8, Math.round(R * 1.2)), COLORS.bluePlanet, null, 5);
+  aboutPlanet.radius = Math.max(8, Math.round(R * 1.2));
+  aboutPlanet.outline = makeOutline(aboutPlanet.canvas);
   giantPlanet = renderPlanet(Math.round(R * 1.3), COLORS.bluePlanet, COLORS.orangeRing, 21, 0.25);
   giantPlanet.radius = Math.round(R * 1.3);
   giantPlanet.outline = makeOutline(giantPlanet.canvas);
-  experiencePlanet = renderPlanet(Math.round(R * 0.9), COLORS.goldPlanet, null, 31);
-  experiencePlanet.radius = Math.round(R * 0.9);
-  experiencePlanet.outline = makeOutline(experiencePlanet.canvas);
+  goldPlanet = renderPlanet(Math.round(R * 0.9), COLORS.goldPlanet, null, 31);
+  goldPlanet.radius = Math.round(R * 0.9);
+  goldPlanet.outline = makeOutline(goldPlanet.canvas);
 
   stars = Array.from({ length: Math.floor((sceneW * sceneH) / 180) }, () => {
     const roll = Math.random();
@@ -673,10 +689,16 @@ document.querySelectorAll('dialog').forEach(d => d.addEventListener('close', () 
   requestAnimationFrame(frame);
 }));
 
+let lastFrameStamp = -1;
+let stillTime = 0;   // when animations were turned off (setReduceMotion): the frozen clock
 function frame(time) {
   // With reduced motion, scroll events call this too, and one can fire while the
   // page is still loading, before setup() has drawn anything. Wait for setup.
   if (w === undefined) return;
+  // Two calls in the same screen refresh (they get the same time) would start a
+  // second loop, e.g. after turning animations back on. Keep just one.
+  if (time === lastFrameStamp) return;
+  lastFrameStamp = time;
   if (isDialogOpen() && !reduceMotion) { paused = true; return; }   // the close listener restarts it
 
   // Only draw as often as needed: full speed while something moves, slowly while idle
@@ -698,10 +720,16 @@ function frame(time) {
   // 1 = one 60fps frame (never negative). Up to 5, so idle frames (15fps ≈ 4) keep real speed.
   const dt = clamp((time - lastTime) / 16.67 || 0, 0, 5);
   lastTime = time;
+  // Animations off: this still runs on every scroll and mouse move, so anything that
+  // moves by the clock (drifting and twinkling stars, the orbiting moon) uses the
+  // moment they were paused instead, and stays put
+  const clock = reduceMotion ? stillTime : time;
 
-  // ease toward the mouse so parallax feels smooth
-  mouse.x += (mouse.tx - mouse.x) * 0.05 * dt;
-  mouse.y += (mouse.ty - mouse.y) * 0.05 * dt;
+  // ease toward the mouse so parallax feels smooth (no parallax with animations off)
+  if (!reduceMotion) {
+    mouse.x += (mouse.tx - mouse.x) * 0.05 * dt;
+    mouse.y += (mouse.ty - mouse.y) * 0.05 * dt;
+  }
 
   // ---- Steering: scroll position = where the ship is facing ----
   let target = camAt(window.scrollY);
@@ -768,39 +796,50 @@ function frame(time) {
     drawPanorama(background[sys.id]);
     sctx.globalAlpha = 1;
   }
-  drawStars(time, dt, warpPower);
-  if (!warp && !lowPower) drawShootingStars(time, dt, cam - prevCam);
+  drawStars(clock, reduceMotion ? 0 : dt, warpPower);
+  if (!warp && !lowPower && !reduceMotion) drawShootingStars(time, dt, cam - prevCam);
 
   const mx = mouse.x, my = mouse.y;
   const spots = shortcutSpots();
 
-  // Small blue planet (→ About me)
-  const sx = margin + w * spots.about[0] - cam * PARALLAX.smallPlanet - mx * 5;
-  const sy = margin + h * spots.about[1] - my * 5;
-  placeOrHide(aboutLink, smallPlanet, sx, sy, smallPlanet.radius + 3, smallPlanet.radius + 5);
-  if (hovered === aboutLink) drawOutline(smallPlanet, sx, sy);
-  drawSprite(smallPlanet, sx, sy);
+  // Big blue planet rising from the bottom edge, cut off by it (→ About me)
+  const sx = margin + w * spots.about[0] - cam * PARALLAX.aboutPlanet - mx * 5;
+  const sy = margin + h * spots.about[1] + aboutPlanet.radius * spots.about[2] - my * 5;
+  placeOrHide(aboutLink, aboutPlanet, sx, sy, aboutPlanet.radius + 3, aboutPlanet.radius + 5);
+  if (hovered === aboutLink) drawOutline(aboutPlanet, sx, sy);
+  drawSprite(aboutPlanet, sx, sy);
 
   // Gold planet (→ Experience)
-  const ex = margin + w * spots.experience[0] - cam * PARALLAX.planets - mx * 8;
-  const ey = margin + h * spots.experience[1] - my * 8;
-  placeOrHide(experienceLink, experiencePlanet, ex, ey, experiencePlanet.radius + 3, experiencePlanet.radius + 5);
-  if (hovered === experienceLink) drawOutline(experiencePlanet, ex, ey);
-  drawSprite(experiencePlanet, ex, ey);
+  const ex = margin + w * spots.gold[0] - cam * PARALLAX.planets - mx * 8;
+  const ey = margin + h * spots.gold[1] - my * 8;
+  placeOrHide(goldLink, goldPlanet, ex, ey, goldPlanet.radius + 3, goldPlanet.radius + 5);
+  // ...and its moon (→ Education) on a tilted orbit, passing behind it, then in front.
+  // The orbit stops while you point at the moon (so it's easy to click) and with
+  // animations off.
+  if (!reduceMotion && hovered !== educationLink) moonOrbit += dt * 16.67;
+  const angle = moonOrbit * MOON_SPEED;
+  const u = Math.cos(angle) * goldPlanet.radius * 2.3;
+  const v = Math.sin(angle) * goldPlanet.radius * 0.6;
+  moon.ox = u * Math.cos(RING_TILT) - v * Math.sin(RING_TILT);   // kept for the star chart (hud.js)
+  moon.oy = u * Math.sin(RING_TILT) + v * Math.cos(RING_TILT);
+  const moonX = ex + moon.ox, moonY = ey + moon.oy;
+  // hidden behind the planet: nothing to point at (and no label)
+  const hidden = v < 0 && Math.hypot(moon.ox, moon.oy) < goldPlanet.radius;
+  placeOrHide(educationLink, moon, hidden ? -1e4 : moonX, moonY, moon.radius + 3, moon.radius + 4);
+  if (v < 0) drawSprite(moon, moonX, moonY);
+  if (hovered === goldLink) drawOutline(goldPlanet, ex, ey);
+  drawSprite(goldPlanet, ex, ey);
+  if (v >= 0) {
+    if (hovered === educationLink) drawOutline(moon, moonX, moonY);
+    drawSprite(moon, moonX, moonY);
+  }
 
-  // Ringed planet + orbiting moon (passes behind, then in front) (→ Projects)
+  // Ringed planet (→ Projects)
   const px = margin + w * spots.ringed[0] - cam * PARALLAX.planets - mx * 8;
   const py = margin + h * spots.ringed[1] - my * 8;
-  const angle = time * 0.0004;
-  const u = Math.cos(angle) * R * 2.6;
-  const v = Math.sin(angle) * R * 0.75;
-  const moonX = px + u * Math.cos(RING_TILT) - v * Math.sin(RING_TILT);
-  const moonY = py + u * Math.sin(RING_TILT) + v * Math.cos(RING_TILT);
   placeOrHide(ringedLink, ringedPlanet, px, py, R * 1.3, R + 7);
-  if (v < 0) drawSprite(moon, moonX, moonY);
   if (hovered === ringedLink) drawOutline(ringedPlanet, px, py);
   drawSprite(ringedPlanet, px, py);
-  if (v >= 0) drawSprite(moon, moonX, moonY);
 
   // Each system's sun, then its project planets (planets.js)
   drawSuns(mx, my);
@@ -913,11 +952,16 @@ function sceneToScreen(ax, ay) {
   };
 }
 
+// When two overlap, the one whose centre is nearest, for its size, wins
 function clickableAt(sx, sy) {
   const p = screenToScene(sx, sy);
-  return clickables.find(
-    c => c.x !== undefined && Math.hypot(p.x - c.x, p.y - c.y) < c.radius
-  ) || null;
+  let best = null, bestReach = 1;
+  for (const c of clickables) {
+    if (c.x === undefined) continue;
+    const reach = Math.hypot(p.x - c.x, p.y - c.y) / c.radius;   // under 1 = inside it
+    if (reach < bestReach) { best = c; bestReach = reach; }
+  }
+  return best;
 }
 
 // Only empty background counts, not text, panels or buttons on top of it.
@@ -970,16 +1014,21 @@ window.addEventListener('click', e => {
 });
 
 // The decorative planets are shortcuts that open the journal on a tab (journal.js)
-const experienceLink = addClickable('Experience', () => openJournal('experience'));
+const goldLink = addClickable('Experience', () => openJournal('experience'));
 const ringedLink = addClickable('Projects', () => openJournal('projects'));
 const aboutLink = addClickable('About me', () => openJournal('about'));
 const contactLink = addClickable('Contact', () => openJournal('contact'));
+const educationLink = addClickable('Education', () => openJournal('education'));   // the gold planet's moon
+
+const MOON_SPEED = (Math.PI * 2) / 40000;   // the moon's orbit: radians per ms (once every 40 s)
+let moonOrbit = 0;                          // ms it has been orbiting (stops while you point at it)
 
 // what the HUD planet scanner shows for these (hud.js)
-experienceLink.info = { type: 'GAS GIANT', moons: 0, ring: false };
-ringedLink.info = { type: 'GAS GIANT', moons: 1, ring: true };
+goldLink.info = { type: 'GAS GIANT', moons: 1, ring: false };
+ringedLink.info = { type: 'GAS GIANT', moons: 0, ring: true };
 aboutLink.info = { type: 'DWARF', moons: 0, ring: false };
 contactLink.info = { type: 'GAS GIANT', moons: 0, ring: true };
+educationLink.info = { line: 'MOON · DKIT · ERASMUS+' };
 
 // ---------- Start ----------
 
@@ -1001,9 +1050,46 @@ window.addEventListener('wheel', () => wake(), { passive: true });
 window.addEventListener('keydown', () => wake());
 
 // With reduced motion there is no animation loop, so redraw on scroll instead.
-if (reduceMotion) {
-  window.addEventListener('scroll', () => requestAnimationFrame(frame), { passive: true });
+window.addEventListener('scroll', () => {
+  if (reduceMotion) requestAnimationFrame(frame);
+}, { passive: true });
+
+// ---------- Animations on/off (hero button) ----------
+// Off works like the system's reduced-motion setting: no gliding, no drifting
+// stars or spinning planets, no jumps; the view simply follows the scroll.
+const motionBtn = document.getElementById('toggle-motion');
+
+function showMotionButton() {
+  if (!motionBtn) return;
+  // pause icon while they run, play icon once paused (styles.css swaps them)
+  motionBtn.setAttribute('aria-pressed', String(reduceMotion));
+  motionBtn.title = reduceMotion ? 'Play animations (P)' : 'Pause animations (P)';
+  const label = motionBtn.querySelector('.console-label');
+  if (label) label.textContent = reduceMotion ? 'Play' : 'Pause';
 }
+
+function setReduceMotion(off) {
+  if (off === reduceMotion) return;
+  reduceMotion = off;
+  try { localStorage.setItem(MOTION_KEY, off ? 'off' : 'on'); } catch { /* not remembered, that's fine */ }
+  document.documentElement.classList.toggle('no-motion', off);
+  showMotionButton();
+  warp = null;                       // drop any jump in progress
+  if (off) {
+    stillTime = lastTime;            // freeze everything where it is right now
+    shooters = [];                   // ...except shooting stars, which would hang mid-streak
+  }
+  if (sleepTimer !== null) { clearTimeout(sleepTimer); sleepTimer = null; }
+  lastTime = performance.now();      // no big jump in the animation when it restarts
+  wake();
+  requestAnimationFrame(frame);      // off: one last still frame; on: starts the loop again
+  if (!off) {
+    startPlanetSpin();               // planets.js
+  }
+}
+
+showMotionButton();
+motionBtn?.addEventListener('click', () => setReduceMotion(!reduceMotion));
 
 let resizeTimer;
 window.addEventListener('resize', () => {

@@ -9,7 +9,7 @@
        and buttons (the cockpit HUD in hud.js uses them too). -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@600&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
 
   <link rel="stylesheet" href="styles.css">
 </head>
@@ -40,23 +40,30 @@
       </p>
 
       <div class="hero-actions">
+        <button type="button" class="btn" id="open-experience">Experience</button>
         <button type="button" class="btn btn-primary" id="view-projects">View projects</button>
         <!-- TODO: put your CV in the project folder as cv.pdf (or change the link) -->
         <a class="btn" href="cv.pdf" target="_blank" rel="noopener">Download CV</a>
-        <a class="btn icon-btn" href="https://github.com/NoahKrobot" target="_blank" rel="noopener" aria-label="GitHub" title="GitHub">
-          <svg class="icon" viewBox="0 0 16 16" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M8 0c4.42 0 8 3.58 8 8a8.013 8.013 0 0 1-5.45 7.59c-.4.08-.55-.17-.55-.38 0-.27.01-1.13.01-2.2 0-.75-.25-1.23-.54-1.48 1.78-.2 3.65-.88 3.65-3.95 0-.88-.31-1.59-.82-2.15.08-.2.36-1.02-.08-2.12 0 0-.67-.22-2.2.82-.64-.18-1.32-.27-2-.27-.68 0-1.36.09-2 .27-1.53-1.03-2.2-.82-2.2-.82-.44 1.1-.16 1.92-.08 2.12-.51.56-.82 1.28-.82 2.15 0 3.06 1.86 3.75 3.64 3.95-.23.2-.44.55-.51 1.07-.46.21-1.61.55-2.33-.66-.15-.24-.6-.83-1.23-.82-.67.01-.27.38.01.53.34.19.73.9.82 1.13.16.45.68 1.31 2.69.94 0 .67.01 1.3.01 1.49 0 .21-.15.45-.55.38A7.995 7.995 0 0 1 0 8c0-4.42 3.58-8 8-8Z"/></svg>
-        </a>
-        <!-- TODO: your LinkedIn URL -->
-        <a class="btn icon-btn" href="#" target="_blank" rel="noopener" aria-label="LinkedIn" title="LinkedIn">
-          <svg class="icon" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M20.45 20.45h-3.55v-5.57c0-1.33-.03-3.04-1.85-3.04-1.86 0-2.14 1.45-2.14 2.94v5.67H9.35V9h3.41v1.56h.05c.48-.9 1.64-1.85 3.37-1.85 3.6 0 4.27 2.37 4.27 5.46v6.28zM5.34 7.43a2.06 2.06 0 1 1 0-4.12 2.06 2.06 0 0 1 0 4.12zM7.12 20.45H3.56V9h3.56v11.45zM22.22 0H1.77C.79 0 0 .77 0 1.73v20.54C0 23.23.79 24 1.77 24h20.45c.98 0 1.78-.77 1.78-1.73V1.73C24 .77 23.2 0 22.22 0z"/></svg>
-        </a>
       </div>
 
-      <!-- Live GitHub contributions, filled in by github.js (stays hidden if it can't load) -->
-      <p class="gh-stat" id="gh-stat" hidden>
-        <span class="gh-count" id="gh-count">0</span>
-        <span class="gh-caption">GitHub contributions in the last year</span>
+      <!-- Profiles: quiet text links, so the buttons above stand out -->
+      <p class="hero-profiles">
+        <a href="https://github.com/NoahKrobot" target="_blank" rel="noopener">
+          <svg class="icon icon-sm" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path fill="currentColor" d="M8 0c4.42 0 8 3.58 8 8a8.013 8.013 0 0 1-5.45 7.59c-.4.08-.55-.17-.55-.38 0-.27.01-1.13.01-2.2 0-.75-.25-1.23-.54-1.48 1.78-.2 3.65-.88 3.65-3.95 0-.88-.31-1.59-.82-2.15.08-.2.36-1.02-.08-2.12 0 0-.67-.22-2.2.82-.64-.18-1.32-.27-2-.27-.68 0-1.36.09-2 .27-1.53-1.03-2.2-.82-2.2-.82-.44 1.1-.16 1.92-.08 2.12-.51.56-.82 1.28-.82 2.15 0 3.06 1.86 3.75 3.64 3.95-.23.2-.44.55-.51 1.07-.46.21-1.61.55-2.33-.66-.15-.24-.6-.83-1.23-.82-.67.01-.27.38.01.53.34.19.73.9.82 1.13.16.45.68 1.31 2.69.94 0 .67.01 1.3.01 1.49 0 .21-.15.45-.55.38A7.995 7.995 0 0 1 0 8c0-4.42 3.58-8 8-8Z"/></svg>GitHub</a>
+        <!-- TODO: your LinkedIn URL -->
+        <a href="#" target="_blank" rel="noopener">
+          <svg class="icon icon-sm" viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path fill="currentColor" d="M20.45 20.45h-3.55v-5.57c0-1.33-.03-3.04-1.85-3.04-1.86 0-2.14 1.45-2.14 2.94v5.67H9.35V9h3.41v1.56h.05c.48-.9 1.64-1.85 3.37-1.85 3.6 0 4.27 2.37 4.27 5.46v6.28zM5.34 7.43a2.06 2.06 0 1 1 0-4.12 2.06 2.06 0 0 1 0 4.12zM7.12 20.45H3.56V9h3.56v11.45zM22.22 0H1.77C.79 0 0 .77 0 1.73v20.54C0 23.23.79 24 1.77 24h20.45c.98 0 1.78-.77 1.78-1.73V1.73C24 .77 23.2 0 22.22 0z"/></svg>LinkedIn</a>
       </p>
+
+      <!-- Live GitHub contributions, filled in by github.js (stays hidden if it can't load) -->
+      <a class="gh-stat" id="gh-stat" href="https://github.com/NoahKrobot" target="_blank" rel="noopener" hidden>
+        <div class="gh-head">
+          <span class="gh-count" id="gh-count">0</span>
+          <span class="gh-caption">GitHub contributions in the last year</span>
+        </div>
+        <div class="gh-months" id="gh-months" aria-hidden="true"></div>
+        <div class="gh-graph" id="gh-graph" role="img"></div>
+      </a>
 
       <!-- Featured work: planets.js draws the first 3 projects marked data-featured
            in the journal here as a small constellation (the attribute's text is the
@@ -67,11 +74,6 @@
       </section> -->
     </div>
 
-    <p class="scroll-hint" aria-hidden="true">
-      <span class="hint-mouse">Scroll to fly</span>
-      <span class="hint-touch">Swipe to fly &middot; tap a planet</span>
-      <span class="hint-arrow">&darr;</span>
-    </p>
   </main>
 
   <!--
@@ -88,13 +90,71 @@
   </section>
   <div id="contact" class="waypoint"></div>
 
-  <!-- Menu button next to the HUD's inner frame: opens the space journal too -->
-  <button type="button" class="btn icon-btn menu-btn" id="journal-menu" aria-label="Open journal" title="Journal">
-    <svg class="icon" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
-  </button>
+  <!-- Cockpit console, bottom centre: one strip of ship controls.
+       Guide (journal.js), Map (hud.js), Menu in the middle (journal.js: the game menu;
+       on phones the name card also tucks into it, hero-dock.js), Pause (script.js), HUD (hud.js).
+       Each has a key except Menu, which is the big yellow one. -->
+  <nav class="console" aria-label="Ship controls">
+    <button type="button" class="console-key" id="journal-open" title="How to fly (G)">
+      <svg class="icon" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .8-1 1.5v.7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><circle cx="12" cy="17" r="1.1" fill="currentColor"/></svg>
+      <span class="console-label">Guide</span>
+      <kbd class="console-kbd" aria-hidden="true">G</kbd>
+    </button>
+    <button type="button" class="console-key" id="open-map" title="Star map (M)">
+      <svg class="icon" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2zM9 4v14M15 6v14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>
+      <span class="console-label">Map</span>
+      <kbd class="console-kbd" aria-hidden="true">M</kbd>
+    </button>
+    <button type="button" class="console-key console-menu" id="journal-menu" title="Menu">
+      <svg class="icon" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>
+      <span class="console-label">Menu</span>
+    </button>
+    <button type="button" class="console-key" id="toggle-motion" aria-pressed="false" title="Pause animations (P)">
+      <svg class="icon icon-pause" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M8 5v14M16 5v14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>
+      <svg class="icon icon-play" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M7 5l12 7-12 7z" fill="currentColor"/></svg>
+      <span class="console-label">Pause</span>
+      <kbd class="console-kbd" aria-hidden="true">P</kbd>
+    </button>
+    <button type="button" class="console-key" id="toggle-hud" aria-pressed="false" title="Hide the HUD (H)">
+      <svg class="icon" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M4 8V4h4M16 4h4v4M20 16v4h-4M8 20H4v-4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><circle cx="12" cy="12" r="2.2" fill="currentColor"/></svg>
+      <span class="console-label">HUD</span>
+      <kbd class="console-kbd" aria-hidden="true">H</kbd>
+    </button>
+  </nav>
 
-  <!-- Opens the space journal -->
-  <button type="button" class="btn journal-btn" id="journal-open">Instructions</button>
+  <!-- Big star map (hud.js): the whole route, click a planet or a system to fly there -->
+  <dialog id="map" class="map-dialog" aria-labelledby="map-title">
+    <div class="map-head">
+      <h2 class="map-title" id="map-title">Star map</h2>
+      <p class="map-hint">Click a planet or a system to fly there</p>
+      <button type="button" class="journal-close map-close" aria-label="Close map" title="Close">
+        <svg class="icon" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+      </button>
+    </div>
+    <canvas class="map-canvas" id="map-canvas" aria-label="Map of every planet on the route. The journal's Projects page lists them all too."></canvas>
+  </dialog>
+
+  <!-- Game menu (journal.js), opened by the yellow Menu key: how to get around first,
+       then every page of the journal. Scrolling closes it (you're off flying). -->
+  <dialog id="game-menu" class="game-menu" aria-labelledby="game-menu-title">
+    <button type="button" class="journal-close" aria-label="Close menu" title="Close (Esc)">
+      <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+    </button>
+    <div class="gm-inner">
+      <p class="gm-kicker">Instruction:</p>
+      <p class="gm-fly" id="game-menu-title">Scroll to fly</p>
+      <p class="gm-or">or click the <button type="button" class="gm-map">planet map</button> to travel</p>
+      <nav class="gm-list" aria-label="Pages">
+        <button type="button" class="gm-item" data-tab="experience" autofocus><span class="gm-name">Experience</span><span class="gm-note">Where I've worked</span></button>
+        <button type="button" class="gm-item" data-tab="projects"><span class="gm-name">Projects</span><span class="gm-note">What I've built</span></button>
+        <button type="button" class="gm-item" data-tab="education"><span class="gm-name">Education</span><span class="gm-note">Degree &amp; Erasmus+</span></button>
+        <button type="button" class="gm-item" data-tab="about"><span class="gm-name">About me</span><span class="gm-note">Who I am</span></button>
+        <button type="button" class="gm-item" data-tab="contact"><span class="gm-name">Contact</span><span class="gm-note">Get in touch</span></button>
+      </nav>
+      <!-- CV, GitHub and LinkedIn: copied from the name card by journal.js, so they're only written once -->
+      <p class="gm-links"></p>
+    </div>
+  </dialog>
 
   <!--
     SPACE JOURNAL
@@ -102,12 +162,18 @@
     TODO: fill in your About text, project descriptions and links.
   -->
   <dialog id="journal" class="journal" aria-label="Captain's journal">
-    <!-- tabs along the top of the panel -->
+    <!-- tabs along the top of the panel, after a Menu button (set apart) that turns
+         the journal back into the game menu (journal.js) -->
     <div class="journal-tabs" role="tablist">
-      <button type="button" role="tab" data-tab="instructions">Instructions</button>
-      <button type="button" role="tab" data-tab="about">About me</button>
+      <button type="button" class="journal-to-menu" id="journal-to-menu" title="Back to the menu">
+        <svg class="icon" viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>
+        Menu
+      </button>
       <button type="button" role="tab" data-tab="experience">Experience</button>
       <button type="button" role="tab" data-tab="projects">Projects</button>
+      <button type="button" role="tab" data-tab="education">Education</button>
+      <button type="button" role="tab" data-tab="about">About me</button>
+      <button type="button" role="tab" data-tab="instructions">Instructions</button>
       <button type="button" role="tab" data-tab="contact">Contact</button>
     </div>
 
@@ -123,10 +189,9 @@
         <ul class="journal-list">
           <li><b>Scroll</b> to steer the ship. You'll turn past three solar systems, one for each kind of project.</li>
           <li><b>Click a planet</b> to land on it and read about that project.</li>
-          <li>The big planets are shortcuts: the <b>gold planet</b> opens Experience, the <b>orange ringed planet</b> (just off to the right, scroll to reach it) opens Projects, the <b>small blue planet</b> opens About me, and the <b>blue giant</b> opens Contact.</li>
+          <li>The big planets are shortcuts: the <b>gold planet</b> opens Experience, its <b>moon</b> opens Education, the <b>orange ringed planet</b> (just off to the right, scroll to reach it) opens Projects, the big <b>blue planet</b> rising from the bottom of the screen opens About me, and the <b>blue giant</b> opens Contact.</li>
           <li>Click the <b>star chart</b> (bottom-right) to jump anywhere on the route. Each dot is a planet.</li>
-          <li>Press <b>H</b> to hide or show the cockpit HUD.</li>
-          <li>Open this journal any time with the button at the bottom of the screen.</li>
+          <li>The <b>console</b> at the bottom of the screen has the ship's controls, most with a key: <b>Guide</b> (G) opens this page, <b>Map</b> (M) shows the whole route, the yellow <b>Menu</b> in the middle lists every page, <b>Pause</b> (P) stops the animations, and <b>HUD</b> (H) hides or shows the cockpit display.</li>
         </ul>
       </section>
 
@@ -139,34 +204,131 @@
       </section>
 
       <!--
-        EXPERIENCE (opened by the gold planet)
-        One .job per role, newest first. To add a role, copy a whole <article class="job">.
+        EXPERIENCE (opened by the gold planet): work
+        One .job per place you've worked, newest first (see below).
       -->
       <section class="journal-page" data-page="experience" role="tabpanel">
         <h3>Experience</h3>
 
-        <!-- TODO: check the company name and dates -->
+        <!-- One <article class="job"> per place, newest first.
+             Inside, one <div class="role"> per position there, newest first. -->
+
         <article class="job">
-          <h4 class="job-title">Full-Stack Developer</h4>
-          <p class="job-meta">Certus sustavi &middot; Dec 2025 &ndash; Nov 2026</p>
-          <p>Sole developer of Ordo, the company's work-order and maintenance-contract system, from gathering requirements to running it in production.</p>
-          <ul class="journal-list">
-            <li>Designed and built the ASP.NET Core API, PostgreSQL database and background services, including a monthly Excel report emailed to the office.</li>
-            <li>Built the Electron and React desktop app that technicians and office staff use every day, with offline work orders, signatures and PDF export.</li>
-            <li>Set up and secured the Linux production server (Tailscale, systemd, rate limiting) and the GitHub Actions pipeline that builds the installers.</li>
-            <li>Cut a 364-contract PDF import from about 50 seconds to 8 by parsing in parallel.</li>
-          </ul>
-          <ul class="tags">
-            <li>C#</li>
-            <li>.NET 8</li>
-            <li>PostgreSQL</li>
-            <li>React</li>
-            <li>Electron</li>
-            <li>Linux</li>
-          </ul>
+          <h4 class="job-title">Certus sustavi</h4>
+          <p class="job-meta">Technical security systems &middot; Varaždin, Croatia</p>
+
+          <div class="role">
+            <h5 class="role-title">Full-Stack Software Developer</h5>
+            <p class="role-meta">Jul 2026 &ndash; Present</p>
+            <ul class="journal-list">
+              <li>Develop and maintain the company's work-order software, built with Electron (JavaScript) and an ASP.NET Core Web API.</li>
+              <li>Developing the company's new website.</li>
+            </ul>
+            <ul class="tags">
+              <li>Electron</li>
+              <li>JavaScript</li>
+              <li>ASP.NET Core</li>
+            </ul>
+          </div>
+
+          <div class="role">
+            <h5 class="role-title">Full-Stack Software Developer &amp; B2B Network Engineer</h5>
+            <p class="role-meta">Student job &middot; Jun 2024 &ndash; Sep 2024</p>
+            <ul class="journal-list">
+              <li>Developed CRUD systems for the company's clients with Electron (JavaScript) and an ASP.NET Core Web API.</li>
+              <li>Made sure the networks of clients' CCTV security systems worked as intended.</li>
+            </ul>
+            <ul class="tags">
+              <li>Electron</li>
+              <li>ASP.NET Core</li>
+              <li>Networking</li>
+            </ul>
+          </div>
+
+          <div class="role">
+            <h5 class="role-title">Web Developer &amp; B2B Network Engineer</h5>
+            <p class="role-meta">Student job &middot; Jun 2023 &ndash; Sep 2023</p>
+            <ul class="journal-list">
+              <li>Developed the company's website with WordPress and JavaScript.</li>
+              <li>Made sure the networks of clients' CCTV security systems worked as intended.</li>
+            </ul>
+            <ul class="tags">
+              <li>WordPress</li>
+              <li>JavaScript</li>
+              <li>Networking</li>
+            </ul>
+          </div>
         </article>
 
-        <!-- TODO: add your other roles here (copy the <article class="job"> above) -->
+        <article class="job">
+          <h4 class="job-title">Kaseya</h4>
+          <p class="job-meta">Dundalk, Ireland</p>
+
+          <div class="role">
+            <h5 class="role-title">Automation Engineer Intern</h5>
+            <p class="role-meta">Jan 2025 &ndash; Jul 2025</p>
+            <ul class="journal-list">
+              <li>Built and maintained automated API and end-to-end API tests in ReadyAPI for the KQM service.</li>
+              <li>Built and maintained automated end-to-end UI tests for KQM with Playwright (C#), and developed the architectural plan for KQM's front-end QA.</li>
+            </ul>
+            <ul class="tags">
+              <li>ReadyAPI</li>
+              <li>Playwright</li>
+              <li>C#</li>
+              <li>Test automation</li>
+            </ul>
+          </div>
+        </article>
+      </section>
+
+      <!--
+        EDUCATION (opened by the gold planet's moon): study and
+        study-related programmes. Same layout as Experience.
+      -->
+      <section class="journal-page" data-page="education" role="tabpanel">
+        <h3>Education</h3>
+
+        <article class="job">
+          <h4 class="job-title">Dundalk Institute of Technology</h4>
+          <p class="job-meta">Dundalk, Ireland</p>
+
+          <div class="role">
+            <h5 class="role-title">BSc (Hons) in Computing in Software Development</h5>
+            <!-- TODO: add your years, e.g. "2022 – 2026 · Irish NFQ Level 8 · EQF Level 6" -->
+            <p class="role-meta">Irish NFQ Level 8 &middot; EQF Level 6</p>
+          </div>
+
+          <div class="role">
+            <h5 class="role-title">Student Ambassador</h5>
+            <ul class="journal-list">
+              <li>Welcomed new students to the institute and gave campus tours.</li>
+              <li>Gave guidance on digital citizenship.</li>
+              <li>Grew my communication and teamwork skills, and learned the value of professional support.</li>
+            </ul>
+          </div>
+        </article>
+
+        <article class="job">
+          <h4 class="job-title">Erasmus+ international projects</h4>
+          <p class="job-meta">Representing Dundalk Institute of Technology</p>
+          <p>Chosen by DkIT on the strength of my grades to represent the institute abroad, working in international teams.</p>
+
+          <div class="role">
+            <h5 class="role-title">Lodz BIP 2024</h5>
+            <p class="role-meta">Łódź, Poland &middot; 2024</p>
+            <p>Joined a team of software developers to program a driving vehicle in Python.</p>
+            <ul class="tags">
+              <li>Python</li>
+            </ul>
+          </div>
+
+          <div class="role">
+            <h5 class="role-title">Start IT Project</h5>
+            <!-- TODO: add the year after the place, e.g. "Antwerp, Belgium · 2025" -->
+            <p class="role-meta">Antwerp, Belgium</p>
+            <p>In a team of software developers and marketing experts, came up with an app idea and built its early design and business plan.</p>
+          </div>
+        </article>
       </section>
 
       <!--
@@ -594,5 +756,6 @@
   <script src="journal.js"></script>
   <script src="hud.js"></script>
   <script src="github.js"></script>
+  <script src="hero-dock.js"></script>
 </body>
 </html>
