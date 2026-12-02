@@ -183,6 +183,7 @@ function drawHeadingTape(W) {
 
 let chartBox = null;     // where the chart is on screen (null = hidden)
 let chartHover = null;   // the planet under the mouse, if any
+let shipFacing = 1;      // which way the ship arrow points: 1 = right, -1 = left
 
 // Everything on the chart. "u" is the position along the route (the camera
 // position that puts it in the middle of the screen, plus half a screen),
@@ -378,8 +379,9 @@ function drawStarChart(W, H) {
 
   // title, like FEATURED WORK
   chartText('STAR CHART', x0 + padX, y0 + 8, UI_MUTED, 'left', 11, 'IBM Plex Mono', 500, '0.14em');
-  chartText(chartHover?.sun ? chartHover.name : 'CLICK TO FLY', x0 + boxW - padX, y0 + 8,
-            chartHover?.sun ? UI_TEXT : 'rgba(143, 152, 170, 0.6)', 'right', 10, 'IBM Plex Mono', 400, '0.12em');
+  chartText(warp ? 'JUMPING…' : chartHover?.sun ? chartHover.name : 'CLICK TO JUMP', x0 + boxW - padX, y0 + 8,
+            warp ? HUD_BRIGHT : chartHover?.sun ? UI_TEXT : 'rgba(143, 152, 170, 0.6)',
+            'right', 10, 'IBM Plex Mono', 400, '0.12em');
 
   // what's on screen right now: thin orange corner brackets around the ship
   const viewL = Math.round(clamp(toX(cam), x0, x0 + boxW));
@@ -432,11 +434,16 @@ function drawStarChart(W, H) {
   hctx.globalAlpha = 1;
 
   // the ship: a small orange arrowhead on the track, pointing the way you fly
+  // (right when scrolling down, left when scrolling up, the way of the jump in
+  // hyperspace; it keeps facing the last way you went when you stop)
+  if (warp) shipFacing = warp.dir;
+  else if (Math.abs(shipSpeed) > 0.05) shipFacing = Math.sign(shipSpeed);
+  const f = shipFacing;
   hctx.beginPath();
-  hctx.moveTo(shipX + 6, mid + 0.5);
-  hctx.lineTo(shipX - 4, mid - 4);
-  hctx.lineTo(shipX - 1.5, mid + 0.5);
-  hctx.lineTo(shipX - 4, mid + 5);
+  hctx.moveTo(shipX + 6 * f, mid + 0.5);
+  hctx.lineTo(shipX - 4 * f, mid - 4);
+  hctx.lineTo(shipX - 1.5 * f, mid + 0.5);
+  hctx.lineTo(shipX - 4 * f, mid + 5);
   hctx.closePath();
   hctx.fillStyle = HUD_COLOR;
   hctx.shadowColor = 'rgba(255, 154, 61, 0.8)';
@@ -461,11 +468,13 @@ function overChart(x, y) {
 window.addEventListener('click', e => {
   if (!hudVisible || !isBackground(e.target) || !overChart(e.clientX, e.clientY)) return;
   e.stopPropagation();
+  if (warp) return;                                                // already jumping
   const u = chartHover ? chartHover.u : chartBox.toU(e.clientX);   // a planet, or that spot
   const targetCam = u - w / 2;
   const maxScroll = document.documentElement.scrollHeight - window.innerHeight;
   const top = clamp((targetCam / (w * TURN_PER_SCREEN)) * window.innerHeight, 0, maxScroll);
-  window.scrollTo({ top, behavior: reduceMotion ? 'auto' : 'smooth' });
+  // hyperspace jump there (script.js), then lock on to the planet (not suns or empty space)
+  startWarp(top, chartHover && !chartHover.sun ? chartHover.link : null);
 }, true);
 
 function drawHint(W, H) {
@@ -580,7 +589,9 @@ function drawGauges(W, H, time) {
   // rises quickly while you scroll and drains slowly when you stop
   if (lastHudCam !== null && time > lastHudTime) {
     const dt = Math.min(3, (time - lastHudTime) / 16.67);
-    const target = clamp(Math.abs(cam - lastHudCam) / dt / MAX_TURN_SPEED);
+    // (a hyperspace jump maxes it out, script.js)
+    const target = Math.max(clamp(Math.abs(cam - lastHudCam) / dt / MAX_TURN_SPEED),
+                            Math.sqrt(warpStrength(time)));
     thrust += (target - thrust) * Math.min(1, (target > thrust ? 0.2 : 0.03) * dt);
   }
   lastHudCam = cam;

@@ -24,6 +24,15 @@ const BRAKE_SOFTNESS = 1;    // how gently the brake stops the ship: 0 = stops d
 const MAX_TURN_SPEED = 1.6;  // speed limit for turning, in art pixels per frame,
                              // so a fast scroll never whips the view around [2.5]
 
+// ---- Hyperspace jump (clicking a planet on the star chart, see hud.js) ----
+const WARP_TIME = 1200;      // how long a jump takes, in ms (the camera jumps halfway through)
+const WARP_MIN_SCREENS = 0.5; // shorter hops than this (in screen widths) just glide there
+const WARP_STREAK = 14;      // how long the star streaks get at full warp, in art pixels
+const WARP_GLOW = 0.35;      // how bright the glow gets at the moment of the jump (0 = none)
+const WARP_COLOR = '#cfe0ff'; // the glow's colour: a soft blue-white
+const ARRIVE_GLIDE = 12;     // the jump lands this many art pixels short, then glides in
+const ARRIVE_LOCK = 4000;    // ms the HUD stays locked on the planet you jumped to
+
 // How much each layer moves when turning (bigger = closer to you).
 // Keeping these values close together = calmer, less "swimmy" motion.
 const PARALLAX = {
@@ -339,7 +348,7 @@ const mouse = { x: 0, y: 0, tx: 0, ty: 0 };
 // on it just follows whatever you do next. Used when you scroll the other way or click.
 function brakeShip() {
   const gap = camAt(window.scrollY) - cam;      // how far the ship still has to go
-  if (reduceMotion || Math.abs(gap) <= 2) return false;
+  if (reduceMotion || warp || Math.abs(gap) <= 2) return false;
   // Don't stop dead: leave a short stopping distance, so the ship eases to a halt.
   // It's based on the current speed, so a fast glide takes a little longer to stop.
   const stopping = Math.min(Math.abs(gap), (Math.abs(shipSpeed) / STEERING) * BRAKE_SOFTNESS);
@@ -348,6 +357,49 @@ function brakeShip() {
   lastScrollY = window.scrollY;
   return true;
 }
+
+// ---------- Hyperspace jump ----------
+// Fast travel from the star chart: the stars stretch into streaks, a soft glow
+// covers the screen, the camera jumps straight to the target under the glow, and
+// the streaks shrink back. Then the HUD locks on to the planet you jumped to.
+
+let warp = null;         // the jump in progress: { start, dir, top, link, jumped }
+let arrivalLock = null;  // the planet the HUD locks on to after a jump
+let arrivalUntil = 0;    // when that lock lets go
+
+// Jump so the page is scrolled to `top`. `link` is the planet to lock on to (or null).
+function startWarp(top, link) {
+  if (warp) return;
+  const distance = Math.abs(camAt(top) - cam);
+  if (reduceMotion || distance < w * WARP_MIN_SCREENS) {
+    // close by (or reduced motion): just glide there, like scrolling
+    window.scrollTo({ top, behavior: reduceMotion ? 'auto' : 'smooth' });
+    lockOnArrival(link, performance.now());
+    if (reduceMotion) requestAnimationFrame(frame);
+    return;
+  }
+  arrivalLock = null;
+  warp = { start: performance.now(), dir: Math.sign(camAt(top) - cam), top, link, jumped: false };
+}
+
+function lockOnArrival(link, time) {
+  arrivalLock = link;
+  arrivalUntil = time + ARRIVE_LOCK;
+}
+
+// 0 → 1 over the first half of the jump (speeding up), 1 → 0 over the second (settling)
+function warpStrength(time) {
+  if (!warp) return 0;
+  const p = clamp((time - warp.start) / WARP_TIME, 0, 1);
+  return p < 0.5 ? (p / 0.5) ** 2 : (1 - (p - 0.5) / 0.5) ** 2;
+}
+
+// Letting go of the lock as soon as you take the controls again
+['wheel', 'touchstart'].forEach(type =>
+  window.addEventListener(type, () => (arrivalLock = null), { passive: true }));
+window.addEventListener('keydown', e => {
+  if (['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End', ' '].includes(e.key)) arrivalLock = null;
+});
 
 // Where the camera points for a given scroll position
 function camAt(scrollY) {
@@ -432,7 +484,7 @@ function dot(x, y, color) {
   sctx.fillRect(toScreen(x), toScreen(y), PIXEL, PIXEL);
 }
 
-function drawStars(time, dt) {
+function drawStars(time, dt, warpPower = 0) {
   for (const s of stars) {
     s.x -= STAR_DRIFT[s.layer] * dt;
     if (s.x < 0) s.x += sceneW;
@@ -442,6 +494,16 @@ function drawStars(time, dt) {
     x = ((x % sceneW) + sceneW) % sceneW;     // wrap around: space never runs out of stars
     const y = s.y - mouse.y * depth * 3;
     const twinkle = Math.sin(time * s.speed + s.phase);
+
+    // Hyperspace: every star stretches into a streak trailing behind it (nearer = longer)
+    const streak = Math.round(warpPower * WARP_STREAK * depth / 3);
+    if (streak > 0) {
+      const color = s.layer === 2 ? (s.orange ? COLORS.stars[3] : COLORS.stars[2]) : COLORS.stars[s.layer];
+      const x0 = warp.dir > 0 ? x : x - streak;
+      sctx.fillStyle = color;
+      sctx.fillRect(toScreen(x0), toScreen(y), (streak + 1) * PIXEL, PIXEL);
+      continue;
+    }
 
     if (s.layer === 0) {
       if (twinkle < -0.3) continue;           // blink out now and then
@@ -518,6 +580,9 @@ document.querySelectorAll('dialog').forEach(d => d.addEventListener('close', () 
 }));
 
 function frame(time) {
+  // With reduced motion, scroll events call this too, and one can fire while the
+  // page is still loading, before setup() has drawn anything. Wait for setup.
+  if (w === undefined) return;
   if (isDialogOpen() && !reduceMotion) { paused = true; return; }   // the close listener restarts it
 
   const dt = clamp((time - lastTime) / 16.67 || 0, 0, 3); // 1 = one 60fps frame (never negative)
@@ -532,20 +597,41 @@ function frame(time) {
 
   // Scrolling the other way while the ship is still gliding = brake
   const scrolled = window.scrollY - lastScrollY;
-  if (scrolled !== 0 && Math.sign(scrolled) !== Math.sign(target - cam) && brakeShip()) {
+  if (!warp && scrolled !== 0 && Math.sign(scrolled) !== Math.sign(target - cam) && brakeShip()) {
     target = camAt(window.scrollY);              // the new, nearby stopping point
   }
   lastScrollY = window.scrollY;
 
   const prevCam = cam;
+  const warpPower = warpStrength(time);
+  let jumpedNow = false;
+  if (warp && !warp.jumped && time - warp.start >= WARP_TIME / 2) {
+    // Hyperspace jump, under the glow: move the page there in one go and land
+    // just short of the target, so the ship glides the last bit in
+    window.scrollTo({ top: warp.top, behavior: 'instant' });
+    lastScrollY = window.scrollY;
+    target = camAt(window.scrollY);
+    cam = target - warp.dir * ARRIVE_GLIDE;
+    bank = 0;
+    warp.jumped = true;
+    jumpedNow = true;
+  }
+
   if (reduceMotion) {
     cam = target;
-  } else {
+  } else if (warp && !warp.jumped) {
+    cam += warp.dir * warpPower * 0.8 * dt;      // speeding up before the jump
+  } else if (!jumpedNow) {
     const step = (target - cam) * Math.min(1, STEERING * dt);
     const limit = MAX_TURN_SPEED * dt;
     cam += clamp(step, -limit, limit);
   }
-  const turnSpeed = dt > 0 ? (cam - prevCam) / dt : 0;
+
+  if (warp && time - warp.start >= WARP_TIME) {
+    lockOnArrival(warp.link, time);
+    warp = null;
+  }
+  const turnSpeed = dt > 0 && !jumpedNow ? (cam - prevCam) / dt : 0;
   shipSpeed = turnSpeed;
   // Bank into the turn: faster turning = more tilt. Levels out gently when you stop.
   const bankTarget = reduceMotion ? 0 : clamp(turnSpeed * BANK_STRENGTH, -MAX_BANK, MAX_BANK);
@@ -569,8 +655,8 @@ function frame(time) {
     drawPanorama(background[sys.id]);
     sctx.globalAlpha = 1;
   }
-  drawStars(time, dt);
-  drawShootingStars(time, dt, cam - prevCam);
+  drawStars(time, dt, warpPower);
+  if (!warp) drawShootingStars(time, dt, cam - prevCam);
 
   const mx = mouse.x, my = mouse.y;
   const spots = shortcutSpots();
@@ -613,6 +699,14 @@ function frame(time) {
   placeOrHide(contactLink, giantPlanet, gx, gy, giantPlanet.radius * 1.3, giantPlanet.radius + 8);
   if (hovered === contactLink) drawOutline(giantPlanet, gx, gy);
   drawSprite(giantPlanet, gx, gy);
+
+  // Hyperspace glow: brightest at the moment of the jump, so you never see the cut
+  if (warpPower > 0) {
+    sctx.globalAlpha = warpPower * warpPower * WARP_GLOW;
+    sctx.fillStyle = WARP_COLOR;
+    sctx.fillRect(0, 0, scene.width, scene.height);
+    sctx.globalAlpha = 1;
+  }
 
   // ---- 2. Copy the scene to the screen, tilted by the bank angle ----
   ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -721,7 +815,12 @@ function updateClickables() {
   // re-check every frame: the page may have scrolled text under a still mouse
   const under = pointer.x >= 0 ? document.elementFromPoint(pointer.x, pointer.y) : null;
   const pointed = under && isBackground(under) ? clickableAt(pointer.x, pointer.y) : null;
-  hovered = pointed || listHover;
+  // after a jump, stay locked on that planet until you point elsewhere, take the
+  // controls again, or a few seconds pass
+  if (arrivalLock && ((pointed && pointed !== arrivalLock) || performance.now() > arrivalUntil)) {
+    arrivalLock = null;
+  }
+  hovered = pointed || listHover || arrivalLock;
   document.body.classList.toggle('pointing', !!pointed); // hand cursor (styles.css)
 
   // Pointing the mouse at a new planet in space brakes the ship, so it (and its scan)
