@@ -1366,6 +1366,13 @@ body.pointing {
   padding: 32px 40px 40px;
   line-height: 1.65;
   background: transparent;        /* the panel's own glass shows through */
+  scrollbar-gutter: stable;       /* room for the scrollbar kept, so hiding it (below) moves nothing */
+}
+
+/* while the menu and the journal turn into each other (journal.js): no scrollbars */
+.game-menu.morphing,
+.journal.morphing .journal-paper {
+  overflow: hidden;
 }
 
 /* Switching tabs: a copy of the old (or new) page is laid on top and

@@ -168,6 +168,18 @@ menuItems.forEach(item => item.addEventListener('click', () => menuToJournal(ite
 // frame), the menu's words fade away from where they were, each menu item slides
 // and shrinks into its tab along the top (the one you picked keeps its yellow for
 // a moment), the tab the menu doesn't have grows in, and the page fades up into place.
+// While a switch is playing, things slide in from outside where they'll end up, so
+// the panel (and the journal's page) hide any overflow until every animation in
+// it has finished: no scrollbars flashing up for a moment.
+function hideOverflowWhileMoving(panel) {
+  panel.classList.add('morphing');
+  const moving = panel.getAnimations({ subtree: true })
+    .filter(a => a.effect?.getComputedTiming().endTime !== Infinity);   // not ones that loop forever
+  const done = () => panel.classList.remove('morphing');
+  Promise.allSettled(moving.map(a => a.finished)).then(done);
+  setTimeout(done, 1500);                                               // just in case
+}
+
 function menuToJournal(tab) {
   if (reduceMotion || !journal.animate) { gameMenu.close(); openJournal(tab); return; }
 
@@ -246,6 +258,7 @@ function menuToJournal(tab) {
     el.animate([{ opacity: 0, transform: 'translateY(16px) scale(0.98)' }, { opacity: 1, transform: 'none' }],
                { duration: 460, delay: 200 + i * 45, easing: ease, fill: 'backwards' });
   });
+  hideOverflowWhileMoving(journal);
 }
 
 // opened any other way next time: the usual pop
@@ -337,6 +350,7 @@ function journalToMenu() {
     el.animate([{ opacity: 0, transform: 'translateY(-10px)' }, { opacity: 1, transform: 'none' }],
                { duration: 420, delay: 220 + i * 50, easing: ease, fill: 'backwards' });
   });
+  hideOverflowWhileMoving(gameMenu);
 }
 
 // opened any other way next time: the usual pop and drop-in
