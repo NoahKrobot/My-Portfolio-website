@@ -33,6 +33,19 @@ const WARP_COLOR = '#cfe0ff'; // the glow's colour: a soft blue-white
 const ARRIVE_GLIDE = 12;     // the jump lands this many art pixels short, then glides in
 const ARRIVE_LOCK = 4000;    // ms the HUD stays locked on the planet you jumped to
 
+// ---- Frame rate (how hard the graphics card works) ----
+// Full speed while something moves; while you just read, only the twinkling
+// stars, drifting dust and the moon move, and those look fine at a low rate.
+// Also stops 120/144Hz screens from drawing 2-3x as often for no visible gain.
+const FPS_MOVING = 60;       // flying, hovering, HUD animations
+const FPS_IDLE = 15;         // nothing moving
+const FPS_SHOOTING = 30;     // only a shooting star crossing (fast enough for a smooth streak)
+// Lite mode, for computers without a (good) graphics card: switched on
+// automatically (see detectLowPower), or add ?lite=1 to the URL to try it
+// (?lite=0 forces it off).
+const LITE_FPS_MOVING = 30;
+const LITE_FPS_IDLE = 8;
+
 // How much each layer moves when turning (bigger = closer to you).
 // Keeping these values close together = calmer, less "swimmy" motion.
 const PARALLAX = {
@@ -102,10 +115,14 @@ function shortcutSpots() {
     : { experience: [0.64, 0.5], ringed: [0.97, 0.32], about: [0.26, 0.82], giant: [0.8, 0.55] };
 }
 
-// The scene is drawn here first (a bit bigger than the screen, so the
-// corners are still filled when we tilt), then copied rotated to the screen.
-const scene = document.createElement('canvas');
-const sctx = scene.getContext('2d');
+// The scene is a bit bigger than the screen (by `margin` on each side), so the
+// corners are still filled when we tilt. With tilt on, it's drawn on its own
+// canvas first and then copied rotated to the screen. With no tilt (MAX_BANK = 0)
+// that copy would be a whole extra screenful of work every frame, so the scene is
+// drawn straight onto the screen canvas, just shifted by the margin.
+const TILT = MAX_BANK > 0;
+const scene = TILT ? document.createElement('canvas') : null;
+const sctx = TILT ? scene.getContext('2d') : ctx;
 
 // ---------- Helpers ----------
 
@@ -401,6 +418,80 @@ window.addEventListener('keydown', e => {
   if (['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End', ' '].includes(e.key)) arrivalLock = null;
 });
 
+// ---------- Frame rate & lite mode ----------
+
+let lastDraw = 0;     // when the scene was last drawn
+let frameWasBusy = false; // whether that was a full-speed frame (for the speed check)
+let wakeUntil = 0;    // draw at full speed until then (set by any input)
+let lowPower = false; // lite mode (see below)
+
+let sleepTimer = null; // while idle, the loop sleeps until the next idle frame is due
+
+// Something happened (input, a jump, a dialog closed): draw at full speed for a bit,
+// starting right now if the loop is asleep
+function wake(ms = 800) {
+  wakeUntil = Math.max(wakeUntil, performance.now() + ms);
+  if (sleepTimer !== null) {
+    clearTimeout(sleepTimer);
+    sleepTimer = null;
+    requestAnimationFrame(frame);
+  }
+}
+
+// Run frame() again in `delay` ms. Short waits use the next screen refresh; longer
+// ones sleep on a timer, so an idle page doesn't wake up 60+ times a second for nothing.
+function scheduleFrame(delay) {
+  if (delay <= 8) { requestAnimationFrame(frame); return; }
+  sleepTimer = setTimeout(() => {
+    sleepTimer = null;
+    requestAnimationFrame(frame);
+  }, delay - 6);   // wake a bit early and let the next screen refresh do the drawing
+}
+
+// Is anything moving that needs the full frame rate?
+function isBusy(time) {
+  return !!warp || time < wakeUntil ||
+    Math.abs(camAt(window.scrollY) - cam) > 0.05 ||                    // the ship is still gliding
+    Math.abs(mouse.tx - mouse.x) > 0.003 || Math.abs(mouse.ty - mouse.y) > 0.003 ||   // parallax easing
+    Math.abs(bank) > 0.001 ||
+    hudAnimating(time);                                                // hud.js
+}
+
+function enableLowPower() {
+  if (lowPower) return;
+  lowPower = true;
+  document.body.classList.add('lite');   // styles.css drops the scanlines and glass blur
+}
+
+// No graphics card (the browser draws everything with the CPU) = lite mode straight away
+function detectLowPower() {
+  const forced = new URLSearchParams(location.search).get('lite');
+  if (forced !== null) return forced !== '0';
+  try {
+    const gl = document.createElement('canvas').getContext('webgl');
+    if (!gl) return true;                                   // graphics acceleration is off
+    const info = gl.getExtension('WEBGL_debug_renderer_info');
+    const renderer = info ? String(gl.getParameter(info.UNMASKED_RENDERER_WEBGL)) : '';
+    gl.getExtension('WEBGL_lose_context')?.loseContext();   // give it back straight away
+    return /swiftshader|llvmpipe|softpipe|software|basic render/i.test(renderer);
+  } catch {
+    return false;
+  }
+}
+
+// ...or, if it turns out the computer can't keep up: watch the first couple of
+// seconds of flying, and switch to lite mode if frames take too long.
+const SLOW_FRAME_MS = 28;   // average time between busy frames that counts as "struggling"
+const slowCheck = { samples: [], done: new URLSearchParams(location.search).has('lite') };
+function checkSpeed(time, interval) {
+  if (slowCheck.done || interval > 150) return;   // ignore hiccups like switching tabs
+  slowCheck.samples.push(interval);
+  if (slowCheck.samples.length < 60) return;
+  const avg = slowCheck.samples.reduce((a, b) => a + b, 0) / slowCheck.samples.length;
+  if (avg > SLOW_FRAME_MS) enableLowPower();
+  slowCheck.done = true;
+}
+
 // Where the camera points for a given scroll position
 function camAt(scrollY) {
   return (scrollY / window.innerHeight) * w * TURN_PER_SCREEN;
@@ -434,8 +525,10 @@ function setup() {
   margin = Math.ceil(Math.max(w, h) * Math.sin(MAX_BANK)) + 4;
   sceneW = w + margin * 2;
   sceneH = h + margin * 2;
-  scene.width = sceneW * PIXEL;
-  scene.height = sceneH * PIXEL;
+  if (TILT) {
+    scene.width = sceneW * PIXEL;
+    scene.height = sceneH * PIXEL;
+  }
 
   background = renderBackground(Math.max(800, Math.ceil((sceneW * 2) / 100) * 100), sceneH);
 
@@ -576,6 +669,7 @@ document.querySelectorAll('dialog').forEach(d => d.addEventListener('close', () 
   if (!paused || isDialogOpen()) return;   // e.g. a project closed while the journal is still open
   paused = false;
   lastTime = performance.now();            // no big jump after the pause
+  wake();
   requestAnimationFrame(frame);
 }));
 
@@ -585,7 +679,24 @@ function frame(time) {
   if (w === undefined) return;
   if (isDialogOpen() && !reduceMotion) { paused = true; return; }   // the close listener restarts it
 
-  const dt = clamp((time - lastTime) / 16.67 || 0, 0, 3); // 1 = one 60fps frame (never negative)
+  // Only draw as often as needed: full speed while something moves, slowly while idle
+  const busy = reduceMotion || isBusy(time);
+  if (!reduceMotion) {
+    const fps = busy ? (lowPower ? LITE_FPS_MOVING : FPS_MOVING)
+              : lowPower ? LITE_FPS_IDLE
+              : shooters.length > 0 ? FPS_SHOOTING : FPS_IDLE;
+    const wait = 1000 / fps - 3 - (time - lastDraw);   // -3ms: lets 60fps land on every 60Hz frame
+    if (wait > 0) {
+      scheduleFrame(wait);
+      return;
+    }
+    if (busy && frameWasBusy && time > 2000) checkSpeed(time, time - lastDraw);
+    frameWasBusy = busy;
+    lastDraw = time;
+  }
+
+  // 1 = one 60fps frame (never negative). Up to 5, so idle frames (15fps ≈ 4) keep real speed.
+  const dt = clamp((time - lastTime) / 16.67 || 0, 0, 5);
   lastTime = time;
 
   // ease toward the mouse so parallax feels smooth
@@ -638,6 +749,8 @@ function frame(time) {
   bank += (bankTarget - bank) * Math.min(1, 0.04 * dt);
 
   // ---- 1. Draw the scene (not rotated yet) ----
+  // no tilt: straight onto the screen, shifted so the margin falls off the edges
+  if (!TILT) ctx.setTransform(1, 0, 0, 1, -margin * PIXEL, -margin * PIXEL);
   sctx.imageSmoothingEnabled = false;  // scale art up as crisp blocks, never blurry
   const bw = background.base.width;
   const bgOffset = (((cam * PARALLAX.background) % bw) + bw) % bw;
@@ -656,7 +769,7 @@ function frame(time) {
     sctx.globalAlpha = 1;
   }
   drawStars(time, dt, warpPower);
-  if (!warp) drawShootingStars(time, dt, cam - prevCam);
+  if (!warp && !lowPower) drawShootingStars(time, dt, cam - prevCam);
 
   const mx = mouse.x, my = mouse.y;
   const spots = shortcutSpots();
@@ -704,25 +817,27 @@ function frame(time) {
   if (warpPower > 0) {
     sctx.globalAlpha = warpPower * warpPower * WARP_GLOW;
     sctx.fillStyle = WARP_COLOR;
-    sctx.fillRect(0, 0, scene.width, scene.height);
+    sctx.fillRect(0, 0, sceneW * PIXEL, sceneH * PIXEL);
     sctx.globalAlpha = 1;
   }
 
-  // ---- 2. Copy the scene to the screen, tilted by the bank angle ----
-  ctx.setTransform(1, 0, 0, 1, 0, 0);
-  if (Math.abs(bank) > 0.002) {
-    // Smoothing on while tilted gives clean edges instead of flickery jaggies
-    ctx.imageSmoothingEnabled = true;
-    ctx.translate(canvas.width / 2, canvas.height / 2);
-    ctx.rotate(-bank);
-    ctx.drawImage(scene, -scene.width / 2, -scene.height / 2);
-  } else {
-    ctx.imageSmoothingEnabled = false;
-    ctx.drawImage(scene, -margin * PIXEL, -margin * PIXEL);
+  // ---- 2. Copy the scene to the screen, tilted by the bank angle (tilt only) ----
+  if (TILT) {
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    if (Math.abs(bank) > 0.002) {
+      // Smoothing on while tilted gives clean edges instead of flickery jaggies
+      ctx.imageSmoothingEnabled = true;
+      ctx.translate(canvas.width / 2, canvas.height / 2);
+      ctx.rotate(-bank);
+      ctx.drawImage(scene, -scene.width / 2, -scene.height / 2);
+    } else {
+      ctx.imageSmoothingEnabled = false;
+      ctx.drawImage(scene, -margin * PIXEL, -margin * PIXEL);
+    }
   }
 
   updateClickables();
-  drawHUD(time); // hud.js
+  drawHUD(time, busy); // hud.js
 
   if (!reduceMotion) requestAnimationFrame(frame);
 }
@@ -784,14 +899,14 @@ function screenToScene(sx, sy) {
   const b = Math.abs(bank) > 0.002 ? bank : 0;
   const dx = sx - canvas.width / 2, dy = sy - canvas.height / 2;
   return {
-    x: (dx * Math.cos(b) - dy * Math.sin(b) + scene.width / 2) / PIXEL,
-    y: (dx * Math.sin(b) + dy * Math.cos(b) + scene.height / 2) / PIXEL,
+    x: (dx * Math.cos(b) - dy * Math.sin(b)) / PIXEL + sceneW / 2,
+    y: (dx * Math.sin(b) + dy * Math.cos(b)) / PIXEL + sceneH / 2,
   };
 }
 
 function sceneToScreen(ax, ay) {
   const b = Math.abs(bank) > 0.002 ? -bank : 0;
-  const dx = ax * PIXEL - scene.width / 2, dy = ay * PIXEL - scene.height / 2;
+  const dx = (ax - sceneW / 2) * PIXEL, dy = (ay - sceneH / 2) * PIXEL;
   return {
     x: dx * Math.cos(b) - dy * Math.sin(b) + canvas.width / 2,
     y: dx * Math.sin(b) + dy * Math.cos(b) + canvas.height / 2,
@@ -873,11 +988,17 @@ window.addEventListener('mousemove', e => {
   mouse.ty = e.clientY / window.innerHeight - 0.5;
   pointer.x = e.clientX;
   pointer.y = e.clientY;
+  wake();
   if (reduceMotion) requestAnimationFrame(frame);
 });
 
 // Clicking or tapping anywhere also brakes the ship
-window.addEventListener('pointerdown', () => brakeShip());
+window.addEventListener('pointerdown', () => { wake(); brakeShip(); });
+
+// Any other input: draw at full speed for a moment (see wake)
+window.addEventListener('scroll', () => wake(), { passive: true });
+window.addEventListener('wheel', () => wake(), { passive: true });
+window.addEventListener('keydown', () => wake());
 
 // With reduced motion there is no animation loop, so redraw on scroll instead.
 if (reduceMotion) {
@@ -890,6 +1011,7 @@ window.addEventListener('resize', () => {
   resizeTimer = setTimeout(() => {
     clickables.forEach(c => (c.labelW = c.labelH = 0));   // re-measure the labels
     setup();
+    wake();
     if (reduceMotion) requestAnimationFrame(frame);
   }, 150);
 });
@@ -897,6 +1019,7 @@ window.addEventListener('resize', () => {
 // Start once planets.js has loaded too. Re-place planets after fonts/images
 // load, because that can change where the sections are on the page.
 document.addEventListener('DOMContentLoaded', () => {
+  if (detectLowPower()) enableLowPower();
   setup();
   requestAnimationFrame(frame);
 });

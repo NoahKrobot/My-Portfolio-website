@@ -93,6 +93,19 @@ body.pointing {
     radial-gradient(ellipse at center, transparent 55%, rgba(2, 4, 10, 0.45) 100%);
 }
 
+/* Lite mode (script.js turns it on for computers without a good graphics card):
+   drop the full-screen scanline layer and the frosted-glass blur, which the
+   graphics card has to redo every time the space behind them moves. */
+.lite .space-shade::after {
+  display: none;
+}
+.lite .btn {
+  backdrop-filter: none;
+}
+.lite .btn:not(.btn-primary) {
+  background: rgba(14, 20, 34, 0.9);   /* a bit more solid, to make up for the blur */
+}
+
 /* The spaceship HUD (hud.js): above the background, below the page */
 #hud {
   position: fixed;

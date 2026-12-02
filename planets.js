@@ -582,7 +582,9 @@ function planetLoop(time) {
       }
     }
   }
-  requestAnimationFrame(planetLoop);
+  // sleep until the next update is due, instead of waking on every screen refresh
+  const due = 80 - (time - lastPlanetTick);
+  setTimeout(() => requestAnimationFrame(planetLoop), Math.max(0, due - 10));
 }
 
 if (!reduceMotion) requestAnimationFrame(planetLoop);

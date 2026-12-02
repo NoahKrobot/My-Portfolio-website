@@ -19,6 +19,7 @@ const hud = document.getElementById('hud');
 const hctx = hud.getContext('2d');
 let hudVisible = true;
 let hudStart = null;
+let hudDrawn = false;   // false = must redraw on the next frame, even an idle one
 let lockTarget = null;
 let lockStart = 0;
 
@@ -28,6 +29,7 @@ window.addEventListener('keydown', e => {
   if (e.key === 'h' || e.key === 'H') {
     hudVisible = !hudVisible;
     hud.hidden = !hudVisible;
+    hudDrawn = false;   // redraw straight away when it comes back
   }
 });
 
@@ -613,12 +615,42 @@ function gauge(x, H, value, label) {
 
 // ---------- Called by script.js every frame ----------
 
-function drawHUD(time) {
+// Is a HUD animation still playing? Then script.js keeps drawing at full speed.
+function hudAnimating(time) {
+  if (!hudVisible) return false;
+  // still pointing at the scanned planet: keep it "seen", so the panel's hold
+  // time only starts once you look away (idle frames don't redraw the HUD)
+  if (hovered && hovered === scanTarget) scanLastSeen = time;
+  const gone = time - scanLastSeen;
+  return !hudDrawn ||
+    hudStart === null || time - hudStart < 850 ||                      // fading in on page load
+    hovered !== lockTarget || time - lockStart < 260 ||                // target lock closing in
+    (scanTarget && (time - scanSince < 350 ||                          // scan bar filling
+                    (gone > SCAN_HOLD - 50 && gone < SCAN_HOLD + SCAN_FADE + 50))) || // panel fading out
+    time - readoutSince < 650 ||                                       // system name fading in
+    thrust > 0.005;                                                    // speed bar draining
+}
+
+// The hand cursor over the star chart. Runs every frame, even when the HUD
+// isn't redrawn, because script.js resets the cursor every frame.
+function updateChartCursor() {
+  if (hudVisible && overChart(pointer.x, pointer.y) &&
+      isBackground(document.elementFromPoint(pointer.x, pointer.y))) {
+    document.body.classList.add('pointing');
+  }
+}
+
+function drawHUD(time, busy = true) {
   if (!hudVisible) return;
   if (hud.width !== window.innerWidth || hud.height !== window.innerHeight) {
     hud.width = window.innerWidth;
     hud.height = window.innerHeight;
+    hudDrawn = false;
   }
+  // Nothing on the HUD changes while the ship is idle, so leave the last picture
+  // up: not touching the canvas saves the graphics card a whole screenful.
+  if (!busy && hudDrawn) { updateChartCursor(); return; }
+  hudDrawn = true;
   const W = hud.width, H = hud.height;
   hctx.clearRect(0, 0, W, H);
 
@@ -637,10 +669,7 @@ function drawHUD(time) {
   drawSystemReadout(W, time);
   drawTargetLock(time);
 
-  // hand cursor while over the star chart
-  if (overChart(pointer.x, pointer.y) && isBackground(document.elementFromPoint(pointer.x, pointer.y))) {
-    document.body.classList.add('pointing');
-  }
+  updateChartCursor();   // hand cursor while over the star chart
 
   hctx.globalAlpha = 1;
 }
